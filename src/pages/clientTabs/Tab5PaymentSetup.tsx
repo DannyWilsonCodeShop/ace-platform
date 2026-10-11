@@ -51,6 +51,7 @@ import {
 } from '../../projects/templates/payment-plans';
 import { stripe } from '../../billing/providers/stripe';
 import { billingConfigured } from '../../billing/billing';
+import { isValidOwnerSub } from '../../shared/lifecycleOwner';
 import {
   buildPlanTimeline,
   PaymentPlanTimeline,
@@ -456,19 +457,33 @@ export default function Tab5PaymentSetup({ client, advanceStage }: PanelProps) {
   }) {
     if (!project?.id) return;
 
+    // TD-1 (TECH_DEBT #20): stamp the owning Project.ownerSub on the plan/item
+    // rows so the customer can read their own billing. GUARDED and OPTIONAL
+    // (non-fatal): if project.ownerSub is missing, stamp nothing and accept
+    // staff-only read rather than block billing — never forge a value. Mirrors
+    // createPaymentPlanRecord in ProjectDetail.tsx. Depends on PROJECT_FIELDS
+    // selecting ownerSub (api.ts); the project is loaded via listProjectsByClient.
+    const ownerSub = isValidOwnerSub(project.ownerSub) ? project.ownerSub : undefined;
+
     // (1) Persist the plan (draft) then each item row.
     const created = await createPaymentPlan({
       ...input.plan,
       projectId: project.id,
       clientId: client.id,
       status: 'draft',
+      ...(ownerSub ? { ownerSub } : {}),
     });
     const planId = created?.id;
     if (!planId) throw new Error('The payment plan did not persist.');
 
     const createdItems: any[] = [];
     for (const it of input.items) {
-      const row = await createPaymentPlanItem({ ...it, planId, status: 'scheduled' });
+      const row = await createPaymentPlanItem({
+        ...it,
+        planId,
+        status: 'scheduled',
+        ...(ownerSub ? { ownerSub } : {}),
+      });
       if (row) createdItems.push(row);
     }
 

@@ -94,6 +94,7 @@ import {
   sendMaintenanceWindowNotification,
 } from '../../utils/sendNotification';
 import { logProjectEvent } from '../../projects/lifecycleEvents';
+import { lifecycleOwnerSub } from '../../shared/lifecycleOwner';
 import { contractUrl } from '../../contracts/contracts';
 import { dropboxSign } from '../../contracts/providers/dropboxSign';
 
@@ -143,6 +144,11 @@ function toStates(pages: any[]): Map<string, PageState> {
 export default function MyProject() {
   const [project, setProject] = useState<any>(null);
   const [client, setClient] = useState<any>(null);
+  // TD-1 (TECH_DEBT #20): the signed-in customer's own access-token `username`
+  // claim, resolved once in resolve(). Stamped as ownerSub on customer-created
+  // rows (meetings/windows) and threaded into customer-initiated activity-log
+  // events so the owner-scoped read rule resolves them for this customer.
+  const [username, setUsername] = useState<string>('');
   const [pages, setPages] = useState<any[]>([]);
   const [actionItems, setActionItems] = useState<any[]>([]);
   const [notes, setNotes] = useState<any[]>([]);
@@ -291,6 +297,9 @@ export default function MyProject() {
     const username = (payload['username'] as string) || '';
     const email = ((idPayload['email'] as string) || '').toLowerCase();
     const identities = [sub, username, email].filter(Boolean);
+    // TD-1: keep the Username claim for stamping ownerSub on this customer's
+    // own writes and threading into their activity-log events.
+    setUsername(username);
 
     // Match THEIR Client row by cognitoUserId (stamped at promotion with the
     // Cognito Username, which is email-based in this pool) — fall back to email.
@@ -382,7 +391,7 @@ export default function MyProject() {
       completedAt: new Date().toISOString(),
       completedBySub: sub,
     });
-    await logProjectEvent(project.id, 'customer', `completed: ${it.title}`);
+    await logProjectEvent(project.id, 'customer', `completed: ${it.title}`, undefined, username);
     await loadProjectData(project.id);
   }
 
@@ -412,7 +421,7 @@ export default function MyProject() {
       clientFeedback: demo.clientFeedback || '',
     });
     if (project) {
-      await logProjectEvent(project.id, 'customer', `picked "${slug}" on demo "${demo.title}"`);
+      await logProjectEvent(project.id, 'customer', `picked "${slug}" on demo "${demo.title}"`, undefined, username);
       await loadProjectData(project.id);
     }
   }
@@ -428,7 +437,7 @@ export default function MyProject() {
       clientFeedback: feedback,
     });
     if (project) {
-      await logProjectEvent(project.id, 'customer', `left feedback on demo "${demo.title}"`);
+      await logProjectEvent(project.id, 'customer', `left feedback on demo "${demo.title}"`, undefined, username);
       await loadProjectData(project.id);
     }
   }
@@ -446,6 +455,9 @@ export default function MyProject() {
     if (!project || !client) return;
     const session = await fetchAuthSession();
     const sub = (session.tokens?.accessToken?.payload?.['sub'] as string) || '';
+    // TD-1 (TECH_DEBT #20): the owner key is the customer's own Username claim
+    // (same source resolve() uses), stamped so they can read their own meeting.
+    const ownerUsername = (session.tokens?.accessToken?.payload?.['username'] as string) || '';
     const proposedAt = input.when ? new Date(input.when).toISOString() : '';
     await createMeeting({
       projectId: project.id,
@@ -457,6 +469,7 @@ export default function MyProject() {
       agenda: input.agenda,
       purpose: input.purpose,
       status: 'REQUESTED',
+      ownerSub: lifecycleOwnerSub(ownerUsername), // fatal only on a broken session
     });
     await sendMeetingRequestNotification({
       projectName: project.name || 'Your project',
@@ -469,6 +482,8 @@ export default function MyProject() {
       project.id,
       'customer',
       `requested a ${input.purpose} meeting (${input.mode})`,
+      undefined,
+      username,
     );
     await loadProjectData(project.id);
   }
@@ -486,6 +501,9 @@ export default function MyProject() {
     if (!project || !plan) return;
     const session = await fetchAuthSession();
     const sub = (session.tokens?.accessToken?.payload?.['sub'] as string) || '';
+    // TD-1 (TECH_DEBT #20): own Username claim as the owner key (same source as
+    // resolve()), stamped so the customer can read their own window request.
+    const ownerUsername = (session.tokens?.accessToken?.payload?.['username'] as string) || '';
     const scheduledFor = input.when ? new Date(input.when).toISOString() : '';
     await createMaintenanceWindow({
       planId: plan.id,
@@ -494,6 +512,7 @@ export default function MyProject() {
       durationMins: input.durationMins,
       description: input.description,
       status: 'requested',
+      ownerSub: lifecycleOwnerSub(ownerUsername), // fatal only on a broken session
     });
     await sendMaintenanceWindowNotification({
       projectName: project.name || 'Your project',
@@ -501,7 +520,7 @@ export default function MyProject() {
       durationMins: input.durationMins,
       description: input.description,
     });
-    await logProjectEvent(project.id, 'customer', 'requested a maintenance window');
+    await logProjectEvent(project.id, 'customer', 'requested a maintenance window', undefined, username);
     await loadProjectData(project.id);
   }
 
@@ -547,7 +566,7 @@ export default function MyProject() {
       signerName,
     });
     if (project) {
-      await logProjectEvent(project.id, 'customer', `signed the contract as ${signerName}`);
+      await logProjectEvent(project.id, 'customer', `signed the contract as ${signerName}`, undefined, username);
       await loadProjectData(project.id);
     }
   }

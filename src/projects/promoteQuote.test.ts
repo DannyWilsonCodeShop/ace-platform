@@ -18,15 +18,17 @@ import type { TrackedItem } from './templates/types';
 describe('promoteQuote pure input builders (FEAT-001: no owner on create)', () => {
   const template = getTemplate('app-build');
 
-  it('buildProjectInput does not include an `owner` key', () => {
+  it('buildProjectInput does not include an `owner` key but carries ownerSub (TD-1)', () => {
     const input = buildProjectInput({
       quoteId: 'quote-1',
       clientId: 'client-1',
       name: 'Acme app',
       template,
       quotedAmount: 50000,
+      ownerSub: 'user@example.com',
     });
     expect('owner' in input).toBe(false);
+    expect(input.ownerSub).toBe('user@example.com'); // TD-1 (TECH_DEBT #20)
     expect(input.quoteId).toBe('quote-1');
     expect(input.clientId).toBe('client-1');
     expect(input.name).toBe('Acme app');
@@ -42,12 +44,13 @@ describe('promoteQuote pure input builders (FEAT-001: no owner on create)', () =
       name: 'No-price app',
       template,
       quotedAmount: null,
+      ownerSub: 'user@example.com',
     });
     expect('owner' in input).toBe(false);
     expect(input.quotedAmount).toBeNull();
   });
 
-  it('buildProjectPageInput does not include an `owner` key for any template item', () => {
+  it('buildProjectPageInput omits `owner` and carries ownerSub for any template item (TD-1)', () => {
     const items: TrackedItem[] = [
       ...template.frontend,
       ...template.backend,
@@ -55,8 +58,9 @@ describe('promoteQuote pure input builders (FEAT-001: no owner on create)', () =
     ];
     expect(items.length).toBeGreaterThan(0);
     for (const item of items) {
-      const input = buildProjectPageInput('proj-1', item);
+      const input = buildProjectPageInput('proj-1', item, 'user@example.com');
       expect('owner' in input).toBe(false);
+      expect(input.ownerSub).toBe('user@example.com'); // TD-1 (TECH_DEBT #20)
       expect(input.projectId).toBe('proj-1');
       expect(input.pageKey).toBe(item.key);
       expect(input.category).toBe(item.category);
@@ -80,20 +84,21 @@ describe('createProjectForClient page seeding (FEAT-003: no owner, one page per 
   ];
 
   it('seeds exactly one ProjectPage input per template item', () => {
-    const pages = items.map((item) => buildProjectPageInput('proj-seed', item));
+    const pages = items.map((item) => buildProjectPageInput('proj-seed', item, 'owner@x.com'));
     expect(pages.length).toBe(items.length);
     expect(pages.length).toBeGreaterThan(0);
-    // every seeded page points at the created project and carries no owner.
+    // every seeded page points at the created project, carries ownerSub, no owner.
     for (const page of pages) {
       expect(page.projectId).toBe('proj-seed');
       expect('owner' in page).toBe(false);
+      expect(page.ownerSub).toBe('owner@x.com'); // TD-1 (TECH_DEBT #20)
     }
     // page keys are a 1:1 image of the template item keys.
     expect(pages.map((p) => p.pageKey)).toEqual(items.map((i) => i.key));
   });
 
   it('seeds pages in the correct categories (frontend/backend/middleware)', () => {
-    const pages = items.map((item) => buildProjectPageInput('proj-seed', item));
+    const pages = items.map((item) => buildProjectPageInput('proj-seed', item, 'owner@x.com'));
     const countBy = (cat: string) => pages.filter((p) => p.category === cat).length;
     expect(countBy('frontend')).toBe(template.frontend.length);
     expect(countBy('backend')).toBe(template.backend.length);
@@ -107,6 +112,7 @@ describe('createProjectForClient page seeding (FEAT-003: no owner, one page per 
       name: 'Seeded project',
       template,
       quotedAmount: null,
+      ownerSub: 'owner@x.com',
     });
     expect('owner' in input).toBe(false);
     expect(input.clientId).toBe('c-seed');
@@ -122,9 +128,10 @@ describe('createProjectForClient page seeding (FEAT-003: no owner, one page per 
  * status and NEVER an `owner` key (TD-1).
  */
 describe('client-package create input builders (FEAT-001: no owner on create)', () => {
-  it('buildDemoInput builds a DRAFT CHOICE_BOARD with three null-priced options and no owner', () => {
-    const input = buildDemoInput('proj-demo');
+  it('buildDemoInput builds a DRAFT CHOICE_BOARD with ownerSub, three null-priced options, no owner', () => {
+    const input = buildDemoInput('proj-demo', 'owner@x.com');
     expect('owner' in input).toBe(false);
+    expect(input.ownerSub).toBe('owner@x.com'); // TD-1 (TECH_DEBT #20)
     expect(input.projectId).toBe('proj-demo');
     expect(input.title).toBe('Concept Choice Board');
     expect(input.kind).toBe('CHOICE_BOARD');
@@ -133,9 +140,10 @@ describe('client-package create input builders (FEAT-001: no owner on create)', 
     for (const o of input.options) expect(o.price).toBeNull();
   });
 
-  it('buildContractInput builds a draft manual_upload contract with string terms and no owner', () => {
-    const input = buildContractInput('proj-c', 'client-c');
+  it('buildContractInput builds a draft manual_upload contract with ownerSub, string terms, no owner', () => {
+    const input = buildContractInput('proj-c', 'client-c', 'owner@x.com');
     expect('owner' in input).toBe(false);
+    expect(input.ownerSub).toBe('owner@x.com'); // TD-1 (TECH_DEBT #20)
     expect(input.projectId).toBe('proj-c');
     expect(input.clientId).toBe('client-c');
     expect(input.status).toBe('draft');
@@ -210,6 +218,49 @@ describe('createProjectForClient templated seeding (FEAT-001 §2.3)', () => {
     ]) {
       expect('owner' in call[0]).toBe(false);
     }
+  });
+
+  it('TD-1: stamps ownerSub (lowercased Username) on Client, Project, pages and the seeded package', async () => {
+    const { createProjectForClient } = await import('./promoteQuote');
+    // createPortalUser returns userId 'cognito-user-1' (see mock default below).
+    await createProjectForClient(client, quote);
+    const expectedOwner = 'cognito-user-1'; // already lowercase
+
+    // Client link write carries ownerSub.
+    const clientLink = apiMock.updateClient.mock.calls.find((c) => 'cognitoUserId' in c[0]);
+    expect(clientLink?.[0].ownerSub).toBe(expectedOwner);
+
+    // Project + every seeded page/demo/contract/action-item carries ownerSub,
+    // and NONE carries the forbidden implicit `owner` key.
+    const stampedCalls = [
+      ...apiMock.createProject.mock.calls,
+      ...apiMock.createProjectPage.mock.calls,
+      ...apiMock.createDemo.mock.calls,
+      ...apiMock.createContract.mock.calls,
+      ...apiMock.createActionItem.mock.calls,
+    ];
+    expect(apiMock.createActionItem).toHaveBeenCalledTimes(3);
+    for (const call of stampedCalls) {
+      expect(call[0].ownerSub).toBe(expectedOwner);
+      expect('owner' in call[0]).toBe(false);
+    }
+  });
+
+  it('TD-1 already-exists path: no portal userId + mixed-case email derives lowercased ownerSub', async () => {
+    // createPortalUser omits userId on the UsernameExistsException branch, so
+    // promoteQuote falls back to the quote email (Invariant OWN-1: canonicalized).
+    const { createPortalUser } = await import('../utils/createPortalUser');
+    (createPortalUser as any).mockResolvedValueOnce({ success: true });
+    const mixedCaseQuote = { id: 'quote-1', email: 'User@Example.COM', organization: 'Acme' };
+    const existingClient = { id: 'client-1', email: 'User@Example.COM', totalProjects: 0 };
+
+    const { createProjectForClient } = await import('./promoteQuote');
+    await createProjectForClient(existingClient, mixedCaseQuote);
+
+    const expectedOwner = 'user@example.com'; // lowercased, trimmed
+    const clientLink = apiMock.updateClient.mock.calls.find((c) => 'cognitoUserId' in c[0]);
+    expect(clientLink?.[0].ownerSub).toBe(expectedOwner);
+    expect(apiMock.createProject.mock.calls[0][0].ownerSub).toBe(expectedOwner);
   });
 
   it('is idempotent: existing rows skip their create', async () => {

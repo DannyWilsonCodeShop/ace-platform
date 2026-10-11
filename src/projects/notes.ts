@@ -16,17 +16,23 @@
 
 import { fetchAuthSession } from 'aws-amplify/auth';
 import { createProjectNote } from '../utils/api';
+import { lifecycleOwnerSub } from '../shared/lifecycleOwner';
 
-/** Resolve the signed-in user's Cognito sub + primary role from the session. */
-async function resolveAuthor(): Promise<{ authorSub: string; authorRole: string }> {
+/**
+ * Resolve the signed-in user's Cognito sub + primary role + Username from the
+ * session. The `username` access-token claim is the owner key the TD-1
+ * (TECH_DEBT #20) read rule compares against (Invariant OWN-1).
+ */
+async function resolveAuthor(): Promise<{ authorSub: string; authorRole: string; username: string }> {
   const session = await fetchAuthSession();
   const payload = session.tokens?.accessToken?.payload || {};
   const authorSub = (payload['sub'] as string) || '';
+  const username = (payload['username'] as string) || '';
   const groups = (payload['cognito:groups'] as string[]) || [];
   // Pick the most privileged known role for display/labeling.
   const order = ['owner', 'manager', 'developer', 'crew', 'performer', 'customer'];
   const authorRole = order.find((g) => groups.includes(g)) || groups[0] || 'customer';
-  return { authorSub, authorRole };
+  return { authorSub, authorRole, username };
 }
 
 /**
@@ -80,7 +86,7 @@ export async function createTextNote(
   pageKey: string | undefined,
   body: string,
 ) {
-  const { authorSub, authorRole } = await resolveAuthor();
+  const { authorSub, authorRole, username } = await resolveAuthor();
   const note = await createProjectNote({
     projectId,
     pageKey: pageKey || null,
@@ -89,6 +95,7 @@ export async function createTextNote(
     kind: 'TEXT',
     body,
     readBy: [authorSub],
+    ownerSub: lifecycleOwnerSub(username), // TD-1: own-note owner key (fatal on a broken session)
   });
   return { note, audioKey: null as string | null };
 }
@@ -102,7 +109,7 @@ export async function createVoiceNote(
   pageKey: string | undefined,
   blob: Blob,
 ) {
-  const { authorSub, authorRole } = await resolveAuthor();
+  const { authorSub, authorRole, username } = await resolveAuthor();
   const audioKey = await uploadVoice(projectId, blob, pageKey);
   const note = await createProjectNote({
     projectId,
@@ -112,6 +119,7 @@ export async function createVoiceNote(
     kind: 'VOICE',
     audioKey,
     readBy: [authorSub],
+    ownerSub: lifecycleOwnerSub(username), // TD-1: own-note owner key (fatal on a broken session)
   });
   return { note, audioKey };
 }

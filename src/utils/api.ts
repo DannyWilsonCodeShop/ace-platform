@@ -147,7 +147,7 @@ export async function listClients() {
         items {
           id firstName lastName email phone organization
           totalGigs totalProjects totalRevenue isRepeatClient notes tags
-          cognitoUserId stage demoAppDetails demoRequirements expectedDemoDate
+          cognitoUserId ownerSub stage demoAppDetails demoRequirements expectedDemoDate
           hasMonthlyMaintenance createdAt
         }
       }
@@ -171,7 +171,7 @@ export async function getClient(id: string) {
       getClient(id: $id) {
         id firstName lastName email phone organization
         totalGigs totalProjects totalRevenue isRepeatClient
-        notes tags cognitoUserId createdAt
+        notes tags cognitoUserId ownerSub createdAt
         stage demoAppDetails demoRequirements expectedDemoDate hasMonthlyMaintenance
       }
     }
@@ -183,7 +183,7 @@ export async function updateClient(input: Record<string, any>) {
   const data = await graphql(`
     mutation UpdateClient($input: UpdateClientInput!) {
       updateClient(input: $input) {
-        id cognitoUserId totalProjects
+        id cognitoUserId ownerSub totalProjects
         stage demoAppDetails demoRequirements expectedDemoDate hasMonthlyMaintenance
       }
     }
@@ -293,7 +293,7 @@ const PROJECT_FIELDS = `
   id quoteId clientId name status templateKey
   launchStart launchTarget backendCeiling
   frontendProgress backendProgress middlewareProgress overallProgress trackStatus
-  contractId quotedAmount internalNotes clientNotes owner createdAt updatedAt
+  contractId quotedAmount internalNotes clientNotes owner ownerSub createdAt updatedAt
 `;
 
 export async function createProject(input: Record<string, any>) {
@@ -337,7 +337,7 @@ export async function updateProject(input: Record<string, any>) {
 // === ProjectPage queries ===
 const PROJECT_PAGE_FIELDS = `
   id projectId pageKey label category devStatus
-  lookComplete featuresComplete clientApproval baseline href sortOrder isCustom owner createdAt updatedAt
+  lookComplete featuresComplete clientApproval baseline href sortOrder isCustom owner ownerSub createdAt updatedAt
 `;
 
 export async function createProjectPage(input: Record<string, any>) {
@@ -380,7 +380,7 @@ export async function deleteProjectPage(id: string) {
 
 // === ProjectNote queries ===
 const PROJECT_NOTE_FIELDS = `
-  id projectId pageKey authorSub authorRole kind body audioKey readBy owner createdAt updatedAt
+  id projectId pageKey authorSub authorRole kind body audioKey readBy owner ownerSub createdAt updatedAt
 `;
 
 export async function createProjectNote(input: Record<string, any>) {
@@ -405,7 +405,7 @@ export async function listProjectNotes(projectId: string) {
 
 // === ProjectEvent queries ===
 const PROJECT_EVENT_FIELDS = `
-  id projectId pageKey actor message owner createdAt updatedAt
+  id projectId pageKey actor message owner ownerSub createdAt updatedAt
 `;
 
 export async function createProjectEvent(input: Record<string, any>) {
@@ -431,7 +431,7 @@ export async function listProjectEvents(projectId: string) {
 // === ActionItem queries ===
 const ACTION_ITEM_FIELDS = `
   id projectId pageKey title detail owner_role priority blocks done
-  completedAt completedBySub assigneeSub dueDate sortOrder owner createdAt updatedAt
+  completedAt completedBySub assigneeSub dueDate sortOrder owner ownerSub createdAt updatedAt
 `;
 
 export async function createActionItem(input: Record<string, any>) {
@@ -476,7 +476,7 @@ export async function deleteActionItem(id: string) {
 const MEETING_FIELDS = `
   id projectId quoteId clientId requestedBySub mode
   proposedAt confirmedAt location agenda status responseNote purpose
-  owner createdAt updatedAt
+  owner ownerSub createdAt updatedAt
 `;
 
 export async function createMeeting(input: Record<string, any>) {
@@ -511,7 +511,7 @@ export async function updateMeeting(input: Record<string, any>) {
 // === Demo queries ===
 const DEMO_FIELDS = `
   id projectId title kind options previewUrl status selectedOption clientFeedback
-  owner createdAt updatedAt
+  owner ownerSub createdAt updatedAt
 `;
 
 export async function createDemo(input: Record<string, any>) {
@@ -547,7 +547,7 @@ export async function updateDemo(input: Record<string, any>) {
 const CONTRACT_FIELDS = `
   id projectId clientId status provider
   documentKey signedDocumentKey providerEnvelopeId
-  sentAt signedAt amount terms owner createdAt updatedAt
+  sentAt signedAt amount terms owner ownerSub createdAt updatedAt
 `;
 
 export async function createContract(input: Record<string, any>) {
@@ -582,7 +582,7 @@ export async function updateContract(input: Record<string, any>) {
 // === MaintenancePlan queries ===
 const MAINTENANCE_PLAN_FIELDS = `
   id projectId clientId status cadence amount stripeSubscriptionId
-  nextBillingDate includedHours startedAt cancelledAt owner createdAt updatedAt
+  nextBillingDate includedHours startedAt cancelledAt owner ownerSub createdAt updatedAt
 `;
 
 export async function createMaintenancePlan(input: Record<string, any>) {
@@ -637,7 +637,7 @@ export async function updateMaintenancePlan(input: Record<string, any>) {
 // === MaintenanceWindow queries ===
 const MAINTENANCE_WINDOW_FIELDS = `
   id planId requestedBySub scheduledFor durationMins description status
-  hoursUsed invoiceId createdAt updatedAt
+  hoursUsed invoiceId ownerSub createdAt updatedAt
 `;
 
 export async function createMaintenanceWindow(input: Record<string, any>) {
@@ -744,7 +744,7 @@ const PAYMENT_PLAN_FIELDS = `
   licenseEndsOnDefault stripeScheduleId stripeSubscriptionId
   installmentCount installmentsPaidCount minimumMet defaulted notes
   dealType buyoutAmount leaseMonthlyAmount leaseTermMonths purchaseOptionAmount
-  owner createdAt updatedAt
+  owner ownerSub createdAt updatedAt
 `;
 
 export async function createPaymentPlan(input: Record<string, any>) {
@@ -789,7 +789,7 @@ export async function updatePaymentPlan(input: Record<string, any>) {
 const PAYMENT_PLAN_ITEM_FIELDS = `
   id planId kind sequence label amount dueDate
   cadence intervalCount startDate anchorDay count status
-  stripeInvoiceId hostedInvoiceUrl stripePaymentIntentId paidAt owner createdAt updatedAt
+  stripeInvoiceId hostedInvoiceUrl stripePaymentIntentId paidAt owner ownerSub createdAt updatedAt
 `;
 
 export async function createPaymentPlanItem(input: Record<string, any>) {

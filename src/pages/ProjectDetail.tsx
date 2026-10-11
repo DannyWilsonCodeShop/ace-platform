@@ -76,7 +76,8 @@ import { dropboxSign } from '../contracts/providers/dropboxSign';
 import { stripe } from '../billing/providers/stripe';
 import { billingConfigured } from '../billing/billing';
 import { fetchAuthSession } from 'aws-amplify/auth';
-import { logProjectEvent } from '../projects/lifecycleEvents';
+import { logProjectEvent as logProjectEventRaw } from '../projects/lifecycleEvents';
+import { isValidOwnerSub } from '../shared/lifecycleOwner';
 import {
   sendMeetingResponseNotification,
   sendContractSentNotification,
@@ -196,6 +197,18 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
   // Maintenance windows keyed by planId, loaded alongside the plans.
   const [windowsByPlan, setWindowsByPlan] = useState<Record<string, any[]>>({});
   const queryClient = useQueryClient();
+
+  // TD-1 (TECH_DEBT #20): all admin-initiated activity-log events on THIS page
+  // belong to the loaded project's owner. This thin wrapper stamps
+  // project.ownerSub (via logProjectEvent's optional trailing param) so the
+  // customer can read their own activity feed. Best-effort: if ownerSub is
+  // missing the event is written staff-readable-only (no throw — §5d).
+  const logEvent = (
+    projectRef: string,
+    actor: string,
+    message: string,
+    pageKey?: string,
+  ) => logProjectEventRaw(projectRef, actor, message, pageKey, project?.ownerSub);
 
   // Decision D (FEAT-004): per-project reads are driven by @tanstack/react-query.
   // The combined loader returns ALL slices in one object; a sync effect copies
@@ -497,7 +510,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
     const confirmedAt = new Date().toISOString();
     await updateMeeting({ id: m.id, status: 'ACCEPTED', confirmedAt });
     await notifyMeetingResponse('accepted', '', confirmedAt);
-    await logProjectEvent(id!, 'admin', 'accepted meeting');
+    await logEvent(id!, 'admin', 'accepted meeting');
     await refresh();
   }
 
@@ -505,7 +518,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
     const responseNote = window.prompt('Reason / note for declining (optional):') || '';
     await updateMeeting({ id: m.id, status: 'DECLINED', responseNote });
     await notifyMeetingResponse('declined', responseNote, '');
-    await logProjectEvent(id!, 'admin', 'declined meeting');
+    await logEvent(id!, 'admin', 'declined meeting');
     await refresh();
   }
 
@@ -521,13 +534,13 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
     const responseNote = window.prompt('Note for the customer (optional):') || '';
     await updateMeeting({ id: m.id, status: 'RESCHEDULE', proposedAt, responseNote });
     await notifyMeetingResponse('reschedule', responseNote, proposedAt);
-    await logProjectEvent(id!, 'admin', 'proposed a new meeting time');
+    await logEvent(id!, 'admin', 'proposed a new meeting time');
     await refresh();
   }
 
   async function completeMeeting(m: any) {
     await updateMeeting({ id: m.id, status: 'COMPLETED' });
-    await logProjectEvent(id!, 'admin', 'marked meeting completed');
+    await logEvent(id!, 'admin', 'marked meeting completed');
     await refresh();
   }
 
@@ -555,7 +568,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
       status: 'REQUESTED',
     });
     await notifyMeetingResponse('reschedule', input.agenda, proposedAt);
-    await logProjectEvent(id, 'admin', `scheduled a ${input.purpose} meeting (${input.mode})`);
+    await logEvent(id, 'admin', `scheduled a ${input.purpose} meeting (${input.mode})`);
     await refresh();
   }
 
@@ -579,19 +592,19 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
     if (input.kind === 'CHOICE_BOARD') payload.options = input.options;
     else payload.previewUrl = input.previewUrl;
     await createDemo(payload);
-    await logProjectEvent(id, 'admin', `created ${input.kind} demo "${input.title}"`);
+    await logEvent(id, 'admin', `created ${input.kind} demo "${input.title}"`);
     await refresh();
   }
 
   async function shareDemo(d: any) {
     await updateDemo({ id: d.id, status: 'SHARED' });
-    await logProjectEvent(id!, 'admin', `shared demo "${d.title}" with the client`);
+    await logEvent(id!, 'admin', `shared demo "${d.title}" with the client`);
     await refresh();
   }
 
   async function approveDemo(d: any) {
     await updateDemo({ id: d.id, status: 'APPROVED' });
-    await logProjectEvent(id!, 'admin', `marked demo "${d.title}" approved`);
+    await logEvent(id!, 'admin', `marked demo "${d.title}" approved`);
     await refresh();
   }
 
@@ -612,7 +625,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
       amount: input.amount,
       terms: input.terms,
     });
-    await logProjectEvent(id, 'admin', 'created a contract');
+    await logEvent(id, 'admin', 'created a contract');
     await refresh();
   }
 
@@ -621,7 +634,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
     if (!id || !project) return;
     const documentKey = await uploadContractPdf(project.clientId, file, 'contract');
     await updateContract({ id: c.id, documentKey });
-    await logProjectEvent(id, 'admin', 'uploaded the contract');
+    await logEvent(id, 'admin', 'uploaded the contract');
     await refresh();
   }
 
@@ -654,7 +667,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
         });
       }
     }
-    await logProjectEvent(id, 'admin', 'sent the contract to the client');
+    await logEvent(id, 'admin', 'sent the contract to the client');
     await refresh();
   }
 
@@ -662,7 +675,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
   async function countersignContract(c: any) {
     if (!id) return;
     await updateContract({ id: c.id, status: 'countersigned' });
-    await logProjectEvent(id, 'admin', 'countersigned the contract');
+    await logEvent(id, 'admin', 'countersigned the contract');
     await refresh();
   }
 
@@ -679,7 +692,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
     try {
       await updateProject({ id, status: 'closed' });
       setProject({ ...project, status: 'closed' });
-      await logProjectEvent(id, 'admin', 'closed the project');
+      await logEvent(id, 'admin', 'closed the project');
     } catch (err) {
       console.error('closeProject failed:', err);
       setClosing(false);
@@ -730,30 +743,45 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
   }) {
     if (!id || !project) return;
 
+    // TD-1 (TECH_DEBT #20): stamp the plan/item rows with the owning
+    // Project.ownerSub so the customer can read their own billing. GUARDED and
+    // OPTIONAL (non-fatal): if project.ownerSub is missing (a project created
+    // before this shipped, or unpromoted), stamp nothing and accept staff-only
+    // read rather than block billing — never forge a value. Depends on
+    // PROJECT_FIELDS selecting ownerSub (api.ts); the project is loaded via
+    // getProject/PROJECT_FIELDS.
+    const ownerSub = isValidOwnerSub(project.ownerSub) ? project.ownerSub : undefined;
+
     // (1) Persist the plan (draft) then each item row.
     const created = await createPaymentPlan({
       ...input.plan,
       projectId: id,
       clientId: project.clientId,
       status: 'draft',
+      ...(ownerSub ? { ownerSub } : {}),
     });
     const planId = created?.id;
     if (!planId) {
-      await logProjectEvent(id, 'admin', 'failed to create a payment plan');
+      await logEvent(id, 'admin', 'failed to create a payment plan');
       await refresh();
       return;
     }
 
     const createdItems: any[] = [];
     for (const it of input.items) {
-      const row = await createPaymentPlanItem({ ...it, planId, status: 'scheduled' });
+      const row = await createPaymentPlanItem({
+        ...it,
+        planId,
+        status: 'scheduled',
+        ...(ownerSub ? { ownerSub } : {}),
+      });
       if (row) createdItems.push(row);
     }
 
     const connected = billingConfigured();
     if (!connected) {
       // Billing not connected: keep the draft + items, skip Stripe entirely.
-      await logProjectEvent(
+      await logEvent(
         id,
         'admin',
         'created a payment plan (billing not connected — Stripe skipped)',
@@ -836,7 +864,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
       }
     }
 
-    await logProjectEvent(id, 'admin', 'created and provisioned a payment plan');
+    await logEvent(id, 'admin', 'created and provisioned a payment plan');
     await refresh();
   }
 
@@ -848,7 +876,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
     // TODO(license-revocation): wire actual license revocation here. For now
     // this performs NO revocation and changes NO plan state.
     console.warn('TODO(license-revocation): End run license requested for plan', plan?.id);
-    await logProjectEvent(id, 'admin', 'requested End run license (no-op — TODO(license-revocation))');
+    await logEvent(id, 'admin', 'requested End run license (no-op — TODO(license-revocation))');
   }
 
   // --- Maintenance admin actions ---
@@ -869,7 +897,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
       amount: input.amount,
       includedHours: input.includedHours,
     });
-    await logProjectEvent(id, 'admin', `created a ${input.cadence} maintenance plan`);
+    await logEvent(id, 'admin', `created a ${input.cadence} maintenance plan`);
     await refresh();
   }
 
@@ -899,7 +927,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
     // Activate the DB record first (no-charge fallback / source of truth); the
     // webhook stamps stripeSubscriptionId + status on return from Checkout.
     await updateMaintenancePlan(patch);
-    await logProjectEvent(
+    await logEvent(
       id,
       'admin',
       res.configured
@@ -929,7 +957,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
     });
     if (res.configured && res.paymentLink) {
       await updateInvoice({ id: invoice.id, paymentLink: res.paymentLink });
-      await logProjectEvent(id, 'admin', 'generated a Stripe payment link for an invoice');
+      await logEvent(id, 'admin', 'generated a Stripe payment link for an invoice');
       await refresh();
     }
   }
@@ -938,7 +966,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
   async function pausePlan(plan: any) {
     if (!id) return;
     await updateMaintenancePlan({ id: plan.id, status: 'paused' });
-    await logProjectEvent(id, 'admin', 'paused the maintenance plan');
+    await logEvent(id, 'admin', 'paused the maintenance plan');
     await refresh();
   }
 
@@ -954,7 +982,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
       status: 'cancelled',
       cancelledAt: new Date().toISOString().slice(0, 10),
     });
-    await logProjectEvent(id, 'admin', 'cancelled the maintenance plan');
+    await logEvent(id, 'admin', 'cancelled the maintenance plan');
     await refresh();
   }
 
@@ -966,7 +994,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
       status: 'scheduled',
       scheduledFor: scheduledFor ? new Date(scheduledFor).toISOString() : win.scheduledFor,
     });
-    await logProjectEvent(id, 'admin', 'scheduled a maintenance window');
+    await logEvent(id, 'admin', 'scheduled a maintenance window');
     await refresh();
   }
 
@@ -974,7 +1002,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
   async function startWindow(plan: any, win: any) {
     if (!id) return;
     await updateMaintenanceWindow({ id: win.id, status: 'in_progress' });
-    await logProjectEvent(id, 'admin', 'started a maintenance window');
+    await logEvent(id, 'admin', 'started a maintenance window');
     await refresh();
   }
 
@@ -1012,7 +1040,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
       hoursUsed,
       ...(invoiceId ? { invoiceId } : {}),
     });
-    await logProjectEvent(
+    await logEvent(
       id,
       'admin',
       overage > 0
@@ -1034,7 +1062,7 @@ export default function ProjectDetail({ projectId }: { projectId?: string } = {}
       (async () => {
         try {
           await updateProject({ id: project.id, status: 'active' });
-          await logProjectEvent(project.id, 'system', 'activated the project on contract signing');
+          await logEvent(project.id, 'system', 'activated the project on contract signing');
           await refresh();
         } catch (err) {
           console.error('Failed to activate project', err);

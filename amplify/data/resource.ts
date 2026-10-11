@@ -140,6 +140,17 @@ const schema = a.schema({
     tags: a.string().array(),
     cognitoUserId: a.string(), // linked portal account
 
+    // TD-1 (TECH_DEBT #20): owner key for the customer-scoped read rule.
+    // Stores the customer's canonical Cognito USERNAME == lowercased email in
+    // this pool (see Invariant OWN-1), stamped server-trusted at the write path
+    // from the provisioning result / owning Client / customer's own `username`
+    // claim — NEVER from a customer-supplied request body. Additive-OPTIONAL
+    // (not .required()) so existing rows don't break and no migration is needed;
+    // a null ownerSub simply won't match the customer read (staff still read
+    // all). The read rule keys on the access-token `username` claim. See helper
+    // src/shared/lifecycleOwner.ts.
+    ownerSub: a.string(),
+
     // --- software-build lifecycle pipeline (added) ---
     // NIT-4: a.enum() cannot carry a DB .default(); the default 'quote_requested'
     // is applied app-side at creation. Pre-existing rows have stage == null and
@@ -159,10 +170,12 @@ const schema = a.schema({
   }).authorization((allow) => [
     allow.groups(['owner', 'manager']).to(['create', 'read', 'update', 'delete']),
     allow.groups(['crew']).to(['read']),
-    // HIGH-1: the customer portal resolves its own Client row by listing/getting
-    // Client and matching cognitoUserId. Group-read carries that access (TD-1
-    // over-grant shape; portal UI filters to the signed-in identity's own row).
-    allow.groups(['customer']).to(['read']),
+    // HIGH-1 / TD-1 (TECH_DEBT #20): the customer portal resolves its own Client
+    // row by listing/getting Client and matching cognitoUserId. The blanket
+    // customer group-read was a horizontal over-grant (row-level, not
+    // caller-scoped); scoped to the owner via the stamped `ownerSub` field,
+    // keyed on the access-token `username` claim (see §1b/§4 of the design).
+    allow.ownerDefinedIn('ownerSub').identityClaim('username').to(['read']),
   ]),
 
   // === Equipment Inventory ===
@@ -312,6 +325,12 @@ const schema = a.schema({
     quotedAmount: a.float(),
     internalNotes: a.string(),
     clientNotes: a.string(),             // customer-visible
+    // TD-1 (TECH_DEBT #20): owner key for the customer-scoped read rule. Stamped
+    // server-trusted at the write path (promoteQuote) from the owning customer's
+    // canonical Cognito USERNAME == lowercased email (Invariant OWN-1), NEVER
+    // from a client body. Additive-OPTIONAL; null won't match customer reads
+    // (staff still read all). See src/shared/lifecycleOwner.ts.
+    ownerSub: a.string(),
     // --- relationships ---
     client: a.belongsTo('Client', 'clientId'),
     pages: a.hasMany('ProjectPage', 'projectId'),
@@ -325,10 +344,9 @@ const schema = a.schema({
   }).authorization((allow) => [
     allow.groups(['owner', 'manager']).to(['create', 'read', 'update', 'delete']),
     allow.groups(['developer']).to(['read', 'update']), // builders update project page status
-    allow.groups(['customer']).to(['read']),            // own via promotion-stamped ownership
-    // Promotion stamps owner = Cognito Username (email). identityClaim pins the
-    // owner match to cognito:username instead of the default sub::username, so
-    // the stamped value resolves at runtime. (true verification is at deploy.)
+    // TD-1 (TECH_DEBT #20): customer read scoped to the stamped ownerSub, keyed
+    // on the access-token `username` claim (replaces the blanket group-read).
+    allow.ownerDefinedIn('ownerSub').identityClaim('username').to(['read']),
     allow.owner().identityClaim('cognito:username').to(['read']),
   ]),
 
@@ -346,15 +364,24 @@ const schema = a.schema({
     href: a.string(),
     sortOrder: a.integer().default(0),
     isCustom: a.boolean().default(false),
+    // TD-1 (TECH_DEBT #20): owner key for the customer-scoped read rule. Stamped
+    // server-trusted at the write path from the owning customer's canonical
+    // Cognito USERNAME (Invariant OWN-1), NEVER a client body. Additive-OPTIONAL.
+    // See src/shared/lifecycleOwner.ts.
+    ownerSub: a.string(),
     project: a.belongsTo('Project', 'projectId'),
   }).authorization((allow) => [
     allow.groups(['owner', 'manager']).to(['create', 'read', 'update', 'delete']),
     allow.groups(['developer']).to(['read', 'update']),
+    // TD-1 (TECH_DEBT #20): customer READ scoped to the stamped ownerSub (keyed
+    // on the access-token `username` claim), replacing the blanket group-read.
+    allow.ownerDefinedIn('ownerSub').identityClaim('username').to(['read']),
     // FIELD-SCOPE RISK: customer update is intended ONLY for clientApproval
     // (the 0-5 rating). Amplify group auth is row-level, so this also lets a
     // customer write other fields — field scoping MUST be enforced in the
     // portal UI / a custom resolver (design doc §8 field-level-auth risk).
-    allow.groups(['customer']).to(['read', 'update']),
+    // The update grant is intentionally retained; only the read is scoped (TD-1).
+    allow.groups(['customer']).to(['update']),
     allow.owner().identityClaim('cognito:username').to(['read']), // stamped at promotion
   ]),
 
@@ -368,11 +395,19 @@ const schema = a.schema({
     body: a.string(),
     audioKey: a.string(),                // S3 path under project/{projectId}/notes/*
     readBy: a.string().array(),          // list of subs who've read/heard it
+    // TD-1 (TECH_DEBT #20): owner key for the customer-scoped read rule. Stamped
+    // server-trusted from the customer's own `username` claim on create
+    // (Invariant OWN-1), NEVER a client body. Additive-OPTIONAL.
+    // See src/shared/lifecycleOwner.ts.
+    ownerSub: a.string(),
     project: a.belongsTo('Project', 'projectId'),
   }).authorization((allow) => [
     allow.groups(['owner', 'manager']).to(['create', 'read', 'update', 'delete']),
     allow.groups(['developer']).to(['create', 'read']),
-    allow.groups(['customer']).to(['create', 'read']), // own project only via ownership
+    // TD-1 (TECH_DEBT #20): customer READ scoped to the stamped ownerSub (keyed
+    // on the access-token `username` claim); the create grant is retained.
+    allow.ownerDefinedIn('ownerSub').identityClaim('username').to(['read']),
+    allow.groups(['customer']).to(['create']),
     allow.owner().identityClaim('cognito:username').to(['read']), // stamped at promotion
   ]),
 
@@ -382,11 +417,18 @@ const schema = a.schema({
     pageKey: a.string(),
     actor: a.string(),
     message: a.string().required(),
+    // TD-1 (TECH_DEBT #20): owner key for the customer-scoped read rule. Stamped
+    // server-trusted at the write path (admin → owning project's ownerSub;
+    // customer → own `username` claim) via logProjectEvent (Invariant OWN-1),
+    // NEVER a client body. Additive-OPTIONAL. See src/shared/lifecycleOwner.ts.
+    ownerSub: a.string(),
     project: a.belongsTo('Project', 'projectId'),
   }).authorization((allow) => [
     allow.groups(['owner', 'manager']).to(['create', 'read', 'update', 'delete']),
     allow.groups(['developer']).to(['create', 'read']),
-    allow.groups(['customer']).to(['read']),           // read own project log
+    // TD-1 (TECH_DEBT #20): customer read scoped to the stamped ownerSub, keyed
+    // on the access-token `username` claim (replaces the blanket group-read).
+    allow.ownerDefinedIn('ownerSub').identityClaim('username').to(['read']),
     allow.owner().identityClaim('cognito:username').to(['read']), // stamped at promotion
   ]),
 
@@ -405,15 +447,24 @@ const schema = a.schema({
     assigneeSub: a.string(),
     dueDate: a.date(),
     sortOrder: a.integer().default(0),
+    // TD-1 (TECH_DEBT #20): owner key for the customer-scoped read rule. Stamped
+    // server-trusted at the write path from the owning customer's canonical
+    // Cognito USERNAME (Invariant OWN-1), NEVER a client body. Additive-OPTIONAL.
+    // See src/shared/lifecycleOwner.ts.
+    ownerSub: a.string(),
     project: a.belongsTo('Project', 'projectId'),
   }).authorization((allow) => [
     allow.groups(['owner', 'manager']).to(['create', 'read', 'update', 'delete']),
     allow.groups(['developer']).to(['create', 'read', 'update']),
+    // TD-1 (TECH_DEBT #20): customer READ scoped to the stamped ownerSub (keyed
+    // on the access-token `username` claim), replacing the blanket group-read.
+    allow.ownerDefinedIn('ownerSub').identityClaim('username').to(['read']),
     // FIELD-SCOPE RISK: customer update is intended ONLY for done/completedAt on
     // their own client-owned action items. Amplify group auth is row-level, so
     // this also lets a customer write other fields — field scoping MUST be
     // enforced in the portal UI (design doc §8 field-level-auth risk).
-    allow.groups(['customer']).to(['read', 'update']),
+    // The update grant is intentionally retained; only the read is scoped (TD-1).
+    allow.groups(['customer']).to(['update']),
     allow.owner().identityClaim('cognito:username').to(['read']), // stamped at promotion
   ]),
 
@@ -431,10 +482,18 @@ const schema = a.schema({
     status: a.enum(['REQUESTED', 'ACCEPTED', 'DECLINED', 'RESCHEDULE', 'COMPLETED']),
     responseNote: a.string(),
     purpose: a.enum(['discovery', 'demo_review', 'closing', 'kickoff', 'maintenance', 'other']),
+    // TD-1 (TECH_DEBT #20): owner key for the customer-scoped read rule. Stamped
+    // server-trusted from the customer's own `username` claim on create
+    // (Invariant OWN-1), NEVER a client body. Additive-OPTIONAL.
+    // See src/shared/lifecycleOwner.ts.
+    ownerSub: a.string(),
     project: a.belongsTo('Project', 'projectId'),
   }).authorization((allow) => [
     allow.groups(['owner', 'manager']).to(['create', 'read', 'update', 'delete']),
-    allow.groups(['customer']).to(['create', 'read']), // request + read own
+    // TD-1 (TECH_DEBT #20): customer READ scoped to the stamped ownerSub (keyed
+    // on the access-token `username` claim); the create grant is retained.
+    allow.ownerDefinedIn('ownerSub').identityClaim('username').to(['read']),
+    allow.groups(['customer']).to(['create']), // request own
     allow.owner().identityClaim('cognito:username').to(['read']), // stamped at promotion
   ]),
 
@@ -448,13 +507,22 @@ const schema = a.schema({
     status: a.enum(['DRAFT', 'SHARED', 'FEEDBACK', 'APPROVED']),
     selectedOption: a.string(),          // slug the client picked
     clientFeedback: a.string(),
+    // TD-1 (TECH_DEBT #20): owner key for the customer-scoped read rule. Stamped
+    // server-trusted at the write path from the owning customer's canonical
+    // Cognito USERNAME (Invariant OWN-1), NEVER a client body. Additive-OPTIONAL.
+    // See src/shared/lifecycleOwner.ts.
+    ownerSub: a.string(),
     project: a.belongsTo('Project', 'projectId'),
   }).authorization((allow) => [
     allow.groups(['owner', 'manager']).to(['create', 'read', 'update', 'delete']),
+    // TD-1 (TECH_DEBT #20): customer READ scoped to the stamped ownerSub (keyed
+    // on the access-token `username` claim), replacing the blanket group-read.
+    allow.ownerDefinedIn('ownerSub').identityClaim('username').to(['read']),
     // FIELD-SCOPE RISK: customer update is intended ONLY for selectedOption /
     // clientFeedback. Row-level group auth also permits other fields — enforce
     // field scoping in the UI / resolver (design doc §8).
-    allow.groups(['customer']).to(['read', 'update']),
+    // The update grant is intentionally retained; only the read is scoped (TD-1).
+    allow.groups(['customer']).to(['update']),
     allow.owner().identityClaim('cognito:username').to(['read']), // stamped at promotion
   ]),
 
@@ -473,10 +541,17 @@ const schema = a.schema({
     signedAt: a.datetime(),
     amount: a.float(),
     terms: a.json(),
+    // TD-1 (TECH_DEBT #20): owner key for the customer-scoped read rule. Stamped
+    // server-trusted at the write path from the owning customer's canonical
+    // Cognito USERNAME (Invariant OWN-1), NEVER a client body. Additive-OPTIONAL.
+    // See src/shared/lifecycleOwner.ts.
+    ownerSub: a.string(),
     project: a.belongsTo('Project', 'projectId'),
   }).authorization((allow) => [
     allow.groups(['owner', 'manager']).to(['create', 'read', 'update', 'delete']),
-    allow.groups(['customer']).to(['read']),           // read own
+    // TD-1 (TECH_DEBT #20): customer read scoped to the stamped ownerSub, keyed
+    // on the access-token `username` claim (replaces the blanket group-read).
+    allow.ownerDefinedIn('ownerSub').identityClaim('username').to(['read']),
     allow.owner().identityClaim('cognito:username').to(['read']), // stamped at promotion
   ]),
 
@@ -494,11 +569,18 @@ const schema = a.schema({
     includedHours: a.float(),                  // retainer hours per cycle
     startedAt: a.date(),
     cancelledAt: a.date(),
+    // TD-1 (TECH_DEBT #20): owner key for the customer-scoped read rule. Stamped
+    // server-trusted at the write path from the owning customer's canonical
+    // Cognito USERNAME (Invariant OWN-1), NEVER a client body. Additive-OPTIONAL.
+    // See src/shared/lifecycleOwner.ts.
+    ownerSub: a.string(),
     client: a.belongsTo('Client', 'clientId'),
     windows: a.hasMany('MaintenanceWindow', 'planId'),
   }).authorization((allow) => [
     allow.groups(['owner', 'manager']).to(['create', 'read', 'update', 'delete']),
-    allow.groups(['customer']).to(['read']),           // read own
+    // TD-1 (TECH_DEBT #20): customer read scoped to the stamped ownerSub, keyed
+    // on the access-token `username` claim (replaces the blanket group-read).
+    allow.ownerDefinedIn('ownerSub').identityClaim('username').to(['read']),
     allow.owner().identityClaim('cognito:username').to(['read']), // stamped at promotion
   ]),
 
@@ -512,11 +594,19 @@ const schema = a.schema({
     status: a.enum(['requested', 'scheduled', 'in_progress', 'done', 'cancelled']),
     hoursUsed: a.float(),
     invoiceId: a.string(),                     // overage billed via Invoice
+    // TD-1 (TECH_DEBT #20): owner key for the customer-scoped read rule. Stamped
+    // server-trusted from the customer's own `username` claim on create
+    // (Invariant OWN-1), NEVER a client body. Additive-OPTIONAL.
+    // See src/shared/lifecycleOwner.ts.
+    ownerSub: a.string(),
     plan: a.belongsTo('MaintenancePlan', 'planId'),
   }).authorization((allow) => [
     allow.groups(['owner', 'manager']).to(['create', 'read', 'update', 'delete']),
     allow.groups(['crew', 'developer']).to(['read', 'update']),
-    allow.groups(['customer']).to(['create', 'read']), // book + read own
+    // TD-1 (TECH_DEBT #20): customer READ scoped to the stamped ownerSub (keyed
+    // on the access-token `username` claim); the create grant is retained.
+    allow.ownerDefinedIn('ownerSub').identityClaim('username').to(['read']),
+    allow.groups(['customer']).to(['create']), // book own
     allow.owner().identityClaim('cognito:username').to(['read']), // stamped at promotion
   ]),
 
@@ -545,13 +635,20 @@ const schema = a.schema({
     leaseMonthlyAmount: a.float(),      // lease-to-own recurring amount
     leaseTermMonths: a.integer(),       // lease-to-own term
     purchaseOptionAmount: a.float(),    // lease-to-own end-of-term purchase option
+    // TD-1 (TECH_DEBT #20): owner key for the customer-scoped read rule. Stamped
+    // server-trusted at the admin billing write path from the owning
+    // Project.ownerSub (guarded/optional, Invariant OWN-1), NEVER a client body.
+    // Additive-OPTIONAL. See src/shared/lifecycleOwner.ts.
+    ownerSub: a.string(),
     // relationships
     client: a.belongsTo('Client', 'clientId'),
     project: a.belongsTo('Project', 'projectId'),
     items: a.hasMany('PaymentPlanItem', 'planId'),
   }).authorization((allow) => [
     allow.groups(['owner', 'manager']).to(['create', 'read', 'update', 'delete']),
-    allow.groups(['customer']).to(['read']),
+    // TD-1 (TECH_DEBT #20): customer read scoped to the stamped ownerSub, keyed
+    // on the access-token `username` claim (replaces the blanket group-read).
+    allow.ownerDefinedIn('ownerSub').identityClaim('username').to(['read']),
     allow.owner().identityClaim('cognito:username').to(['read']),
   ]),
 
@@ -575,11 +672,18 @@ const schema = a.schema({
     hostedInvoiceUrl: a.string(),                // Stripe hosted-invoice pay page (down payments)
     stripePaymentIntentId: a.string(),
     paidAt: a.datetime(),
+    // TD-1 (TECH_DEBT #20): owner key for the customer-scoped read rule. Stamped
+    // server-trusted at the admin billing write path from the owning
+    // Project.ownerSub (guarded/optional, Invariant OWN-1), NEVER a client body.
+    // Additive-OPTIONAL. See src/shared/lifecycleOwner.ts.
+    ownerSub: a.string(),
     // relationship
     plan: a.belongsTo('PaymentPlan', 'planId'),
   }).authorization((allow) => [
     allow.groups(['owner', 'manager']).to(['create', 'read', 'update', 'delete']),
-    allow.groups(['customer']).to(['read']),
+    // TD-1 (TECH_DEBT #20): customer read scoped to the stamped ownerSub, keyed
+    // on the access-token `username` claim (replaces the blanket group-read).
+    allow.ownerDefinedIn('ownerSub').identityClaim('username').to(['read']),
     allow.owner().identityClaim('cognito:username').to(['read']),
   ]),
 

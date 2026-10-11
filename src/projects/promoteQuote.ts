@@ -48,6 +48,7 @@ import {
   createActionItem,
 } from '../utils/api';
 import { createPortalUser } from '../utils/createPortalUser';
+import { lifecycleOwnerSub } from '../shared/lifecycleOwner';
 import { getTemplate } from './templates';
 import type { ProjectTemplate, TrackedItem } from './templates/types';
 import {
@@ -72,8 +73,9 @@ export function buildProjectInput(args: {
   name: string;
   template: ProjectTemplate;
   quotedAmount: number | null;
+  ownerSub: string; // TD-1: server-trusted owner key stamped at promotion
 }): Record<string, any> {
-  const { quoteId, clientId, name, template, quotedAmount } = args;
+  const { quoteId, clientId, name, template, quotedAmount, ownerSub } = args;
   return {
     quoteId,
     clientId,
@@ -84,6 +86,7 @@ export function buildProjectInput(args: {
     launchTarget: template.launch.target,
     backendCeiling: template.backendCeiling,
     quotedAmount: quotedAmount != null ? Number(quotedAmount) : null,
+    ownerSub, // TD-1 (TECH_DEBT #20): normal field, NOT the implicit `owner` key
   };
 }
 
@@ -94,6 +97,7 @@ export function buildProjectInput(args: {
 export function buildProjectPageInput(
   projectId: string,
   item: TrackedItem,
+  ownerSub: string, // TD-1: server-trusted owner key stamped at promotion
 ): Record<string, any> {
   return {
     projectId,
@@ -102,6 +106,7 @@ export function buildProjectPageInput(
     category: item.category,
     baseline: item.baseline,
     href: item.href || null,
+    ownerSub, // TD-1 (TECH_DEBT #20): normal field, NOT the implicit `owner` key
   };
 }
 
@@ -111,13 +116,17 @@ export function buildProjectPageInput(
  * before sharing). Status is 'DRAFT' by design — the portal hides DRAFT demos
  * until the admin shares the board. MUST NOT include an `owner` key (TD-1).
  */
-export function buildDemoInput(projectId: string): Record<string, any> {
+export function buildDemoInput(
+  projectId: string,
+  ownerSub: string, // TD-1: server-trusted owner key stamped at promotion
+): Record<string, any> {
   return {
     projectId,
     title: 'Concept Choice Board',
     kind: 'CHOICE_BOARD',
     status: 'DRAFT',
     options: defaultChoiceBoardOptions(),
+    ownerSub, // TD-1 (TECH_DEBT #20): normal field, NOT the implicit `owner` key
   };
 }
 
@@ -129,6 +138,7 @@ export function buildDemoInput(projectId: string): Record<string, any> {
 export function buildContractInput(
   projectId: string,
   clientId: string,
+  ownerSub: string, // TD-1: server-trusted owner key stamped at promotion
 ): Record<string, any> {
   return {
     projectId,
@@ -137,6 +147,7 @@ export function buildContractInput(
     provider: 'manual_upload',
     amount: 50000,
     terms: defaultContractTerms(),
+    ownerSub, // TD-1 (TECH_DEBT #20): normal field, NOT the implicit `owner` key
   };
 }
 
@@ -242,10 +253,18 @@ export async function createProjectForClient(
   // `owner` on any create input (TD-1).
   const cognitoUserId = portal.userId || email;
 
+  // TD-1 (TECH_DEBT #20): derive the canonical owner key ONCE (Invariant OWN-1:
+  // lowercased, trimmed Cognito Username == email in this pool). Throws on a
+  // genuinely empty value so a mis-wired promotion can never silently create an
+  // unreadable (ownerSub-less) row. The already-exists fallback supplies a
+  // non-empty `email`, which canonicalizes to the token's `username` claim.
+  const ownerSub = lifecycleOwnerSub(cognitoUserId);
+
   // --- link the Client to the portal account + bump totalProjects ---
   await updateClient({
     id: client.id,
     cognitoUserId,
+    ownerSub, // TD-1: stamp the owner key so the customer can read their Client
     totalProjects: (client.totalProjects || 0) + 1,
   });
 
@@ -264,6 +283,7 @@ export async function createProjectForClient(
       name: projectName,
       template,
       quotedAmount: quote.quotedAmount != null ? Number(quote.quotedAmount) : null,
+      ownerSub,
     }),
   );
   if (!project?.id) throw new Error('Failed to create the project record.');
@@ -277,7 +297,7 @@ export async function createProjectForClient(
     ...template.middleware,
   ];
   for (const item of items) {
-    await createProjectPage(buildProjectPageInput(project.id, item));
+    await createProjectPage(buildProjectPageInput(project.id, item, ownerSub));
   }
 
   // --- seed the templated client package (design §2.3) ---------------------
@@ -286,7 +306,7 @@ export async function createProjectForClient(
   // which would defeat the guard and double-seed); a single CREATE throw is
   // RECOVERABLE — caught, warned, and left for an idempotent re-run so a failed
   // seed never aborts the whole promotion (the Project + portal access exist).
-  await seedClientPackage(project.id, client.id);
+  await seedClientPackage(project.id, client.id, ownerSub);
 
   // --- advance the lifecycle: quote accepted, client at the agreement stage ---
   await updateQuote({ id: quote.id, status: 'accepted' });
@@ -306,7 +326,11 @@ export async function createProjectForClient(
  * double-seed). A single CREATE throw is RECOVERABLE — isolated to that one
  * entity and left for an idempotent re-run; it must not abort the promotion.
  */
-async function seedClientPackage(projectId: string, clientId: string): Promise<void> {
+async function seedClientPackage(
+  projectId: string,
+  clientId: string,
+  ownerSub: string, // TD-1: server-trusted owner key threaded from promotion
+): Promise<void> {
   // --- Demo (lookup = fatal gate) ---
   let demos: any[];
   try {
@@ -316,7 +340,7 @@ async function seedClientPackage(projectId: string, clientId: string): Promise<v
   }
   if (demos.length === 0) {
     try {
-      await createDemo(buildDemoInput(projectId));
+      await createDemo(buildDemoInput(projectId, ownerSub));
     } catch (err: any) {
       console.warn('Seeding the templated Demo failed (re-run to retry):', err?.message || err);
     }
@@ -331,7 +355,7 @@ async function seedClientPackage(projectId: string, clientId: string): Promise<v
   }
   if (contracts.length === 0) {
     try {
-      await createContract(buildContractInput(projectId, clientId));
+      await createContract(buildContractInput(projectId, clientId, ownerSub));
     } catch (err: any) {
       console.warn('Seeding the draft Contract failed (re-run to retry):', err?.message || err);
     }
@@ -345,7 +369,8 @@ async function seedClientPackage(projectId: string, clientId: string): Promise<v
     throw new Error(`Could not look up existing action items to seed: ${err.message || err}`);
   }
   if (items.length === 0) {
-    for (const ai of defaultStarterActionItems(projectId)) {
+    // TD-1: defaultStarterActionItems stays PURE; stamp ownerSub at the call site.
+    for (const ai of defaultStarterActionItems(projectId).map((ai) => ({ ...ai, ownerSub }))) {
       try {
         await createActionItem(ai);
       } catch (err: any) {
