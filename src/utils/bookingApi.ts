@@ -46,6 +46,13 @@ export function pickCall(list: Booking[], now = Date.now()): Booking | null {
   const live = byStart.filter((b) => b.status !== 'cancelled');
   return live.find((b) => Date.parse(b.end) >= now) || live[live.length - 1] || byStart[byStart.length - 1] || null;
 }
+const BOOKING_LINK_RE = /^https:\/\/atlantacreativeexchange\.com\/book\.html#t=[A-Za-z0-9_-]{43}$/;
+/** The lead's personal booking link (created the first time, then the same link every time). */
+export async function getBookingLink(leadId: string): Promise<string> {
+  const { url } = await call('POST', 'booking-link', { leadId });
+  if (typeof url !== 'string' || !BOOKING_LINK_RE.test(url)) throw new Error('Unexpected booking link');
+  return url;
+}
 export const cancelBooking = (start: string, id: string) => call('POST', 'cancel', { start, id });
 
 // --- Eastern time helpers (DST-safe via Intl) ---

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('aws-amplify/auth', () => ({
   fetchAuthSession: async () => ({ tokens: { accessToken: 'tok' } }),
 }));
-import { linkBooking, listLeadBookings, pickCall, type Booking } from './bookingApi';
+import { linkBooking, listLeadBookings, pickCall, getBookingLink, type Booking } from './bookingApi';
 
 function stubFetch(body: any = {}) {
   const fn = vi.fn(async () => ({ ok: true, status: 200, json: async () => body }));
@@ -24,6 +24,26 @@ describe('booking lead link api', () => {
     expect(init.method).toBe('POST');
     expect(init.headers.Authorization).toBe('Bearer tok');
     expect(JSON.parse(init.body)).toEqual({ bookingId: 'b1', leadId: 'l1' });
+  });
+  it('gets the lead booking link with POST /booking/admin/booking-link and the Bearer token', async () => {
+    const url = 'https://atlantacreativeexchange.com/book.html#t=' + 'a'.repeat(43);
+    const fn = stubFetch({ url, created: false });
+    expect(await getBookingLink('l1')).toBe(url);
+    const [u, init] = fn.mock.calls[0] as any;
+    expect(u).toMatch(/\/booking\/admin\/booking-link$/);
+    expect(init.method).toBe('POST');
+    expect(init.headers.Authorization).toBe('Bearer tok');
+    expect(JSON.parse(init.body)).toEqual({ leadId: 'l1' });
+  });
+  it('rejects a booking link that is not ours', async () => {
+    stubFetch({ url: 'https://evil.example/book.html#t=' + 'a'.repeat(43) });
+    await expect(getBookingLink('l1')).rejects.toThrow('Unexpected booking link');
+    stubFetch({ url: 'javascript:alert(1)' });
+    await expect(getBookingLink('l1')).rejects.toThrow();
+  });
+  it('surfaces the API error (e.g. 401) from the booking-link route', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 401, json: async () => ({ error: 'unauthorized' }) })));
+    await expect(getBookingLink('l1')).rejects.toThrow('unauthorized');
   });
   it('lists a lead\'s bookings with the leadId query', async () => {
     const fn = stubFetch({ bookings: [] });

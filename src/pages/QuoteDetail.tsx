@@ -3,9 +3,9 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { getQuote, updateQuote, listCampaigns, listCampaignStepsByCampaign, sendQuoteEmail } from '../utils/api';
 import { openQuoteAsDeal } from '../projects/promoteQuote';
 import { enrollClient, sendCampaignStep } from '../campaigns/campaigns';
-import { ArrowLeft, MapPin, Music, Mic, Users, DollarSign, Brain, CheckCircle, XCircle, Calendar, Clock, Briefcase } from 'lucide-react';
+import { ArrowLeft, MapPin, Music, Mic, Users, DollarSign, Brain, CheckCircle, XCircle, Calendar, Clock, Briefcase, Link2 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
-import { listLeadBookings, pickCall, etFull, type Booking } from '../utils/bookingApi';
+import { listLeadBookings, pickCall, etFull, getBookingLink, type Booking } from '../utils/bookingApi';
 import NdaPanel from '../components/NdaPanel';
 
 const statusOptions = ['new', 'reviewed', 'call_scheduled', 'quoted', 'accepted', 'declined', 'expired'];
@@ -33,6 +33,7 @@ export default function QuoteDetail() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [call, setCall] = useState<Booking | null>(null);
+  const [bookingLink, setBookingLink] = useState<{ state: 'idle' | 'working' | 'copied' | 'manual' | 'error'; url?: string; error?: string }>({ state: 'idle' });
   const [saving, setSaving] = useState(false);
   const [notes, setNotes] = useState('');
   const [quotedAmount, setQuotedAmount] = useState('');
@@ -61,6 +62,17 @@ export default function QuoteDetail() {
     try { await updateQuote({ id, status }); setQuote({ ...quote, status }); }
     catch (err) { console.error(err); }
     finally { setSaving(false); }
+  };
+
+  // Personal booking link for outreach emails: created once per lead, then reused.
+  const handleCopyBookingLink = async () => {
+    if (!id) return;
+    setBookingLink({ state: 'working' });
+    let url: string;
+    try { url = await getBookingLink(id); }
+    catch (e: any) { setBookingLink({ state: 'error', error: e?.message || 'Could not get the booking link' }); return; }
+    try { await navigator.clipboard.writeText(url); setBookingLink({ state: 'copied', url }); }
+    catch { setBookingLink({ state: 'manual', url }); }
   };
 
   // Decline a quote and best-effort enroll the lead into an active
@@ -381,6 +393,17 @@ export default function QuoteDetail() {
               className="w-full flex items-center gap-2 justify-center px-4 py-2.5 rounded-lg bg-red-500/15 text-red-400 border border-red-500/20 text-sm">
               <XCircle size={16}/> Decline
             </button>
+          </div>
+          <div className="card space-y-2">
+            <button onClick={handleCopyBookingLink} disabled={bookingLink.state === 'working'}
+              className="w-full min-h-[44px] flex items-center gap-2 justify-center px-4 py-2.5 rounded-lg bg-ace-cyan/15 text-ace-cyan border border-ace-cyan/20 text-sm disabled:opacity-50">
+              <Link2 size={16}/> {bookingLink.state === 'working' ? 'Getting link...' : bookingLink.state === 'copied' ? 'Booking link copied' : 'Copy booking link'}
+            </button>
+            <p className="text-ace-muted text-xs">Paste it into an email. They can pick a call time with their details filled in. The link stays the same and works until they book.</p>
+            {bookingLink.state === 'manual' && bookingLink.url && (
+              <input readOnly value={bookingLink.url} onFocus={e => e.currentTarget.select()} aria-label="Booking link" className="input text-xs" />
+            )}
+            {bookingLink.state === 'error' && <p className="text-red-400 text-xs" role="alert">{bookingLink.error}</p>}
           </div>
 
           <div className="text-xs text-ace-muted space-y-1">
