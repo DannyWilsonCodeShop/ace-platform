@@ -23,6 +23,7 @@ import Subscribers from './pages/Subscribers';
 import Campaigns from './pages/Campaigns';
 import Settings from './pages/Settings';
 import Availability from './pages/Availability';
+import Ndas from './pages/Ndas';
 
 // Customer portal pages
 import CustomerLayout from './layouts/CustomerLayout';
@@ -96,6 +97,7 @@ function AppContent({ signOut, user }: { signOut: (() => void) | undefined; user
         <Route path="/subscribers" element={<Subscribers />} />
         <Route path="/campaigns" element={<Campaigns />} />
         <Route path="/availability" element={<Availability />} />
+        <Route path="/ndas" element={<Ndas />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

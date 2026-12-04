@@ -5,6 +5,7 @@ import { openQuoteAsDeal } from '../projects/promoteQuote';
 import { enrollClient, sendCampaignStep } from '../campaigns/campaigns';
 import { ArrowLeft, MapPin, Music, Mic, Users, DollarSign, Brain, CheckCircle, XCircle, Calendar, Clock, Briefcase } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
+import NdaPanel from '../components/NdaPanel';
 
 const statusOptions = ['new', 'reviewed', 'quoted', 'accepted', 'declined', 'expired'];
 const statusColors: Record<string, string> = {
@@ -333,6 +334,7 @@ export default function QuoteDetail() {
             <button onClick={handleSaveNotes} disabled={saving} className="btn-primary w-full text-sm">{saving ? 'Saving...' : 'Save'}</button>
           </div>
 
+          {id && <NdaPanel leadId={id} email={quote.email} />}
           {!isEvent && (
             <div className="card">
               <h3 className="font-semibold mb-1">Project quote email</h3>

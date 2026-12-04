@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard, FileText, FolderKanban, Users,
-  Receipt, Mail, Megaphone, Settings, LogOut, Menu, CalendarClock
+  Receipt, Mail, Megaphone, Settings, LogOut, Menu, CalendarClock, FileSignature
 } from 'lucide-react';
 
 // Gigs, Equipment, and Crew are intentionally hidden here: they are event-era
@@ -14,6 +14,7 @@ const navigation = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard },
   { name: 'Leads', path: '/quotes', icon: FileText },
   { name: 'Calls', path: '/availability', icon: CalendarClock },
+  { name: 'NDAs', path: '/ndas', icon: FileSignature },
   { name: 'Clients', path: '/clients', icon: Users },
   { name: 'Projects', path: '/projects', icon: FolderKanban },
   { name: 'Invoices', path: '/invoices', icon: Receipt },
