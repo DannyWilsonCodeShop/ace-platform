@@ -99,10 +99,20 @@ export default function Availability() {
               <option value={7}>next 7 days</option><option value={14}>next 14 days</option>
             </select>
           </label>
-          <label className="text-sm">Minimum notice (hours)
-            <input type="number" min={0} max={168} className="input ml-2 w-24 min-h-[44px]" value={Math.round(config.minNoticeMin / 60)}
-              onChange={(e) => setConfig({ ...config, minNoticeMin: Math.max(0, Number(e.target.value) || 0) * 60 })} />
+          <label className="text-sm">Minimum notice
+            <select className="input ml-2 min-h-[44px]" value={config.noticeMode} onChange={(e) => setConfig({ ...config, noticeMode: e.target.value === 'hours' ? 'hours' : 'nextDay' })}>
+              <option value="nextDay">Next day (no same-day calls)</option><option value="hours">Hours of notice</option>
+            </select>
           </label>
+          {config.noticeMode === 'hours' && (
+            <label className="text-sm">Hours
+              <input type="number" min={0} max={168} className="input ml-2 w-24 min-h-[44px]" value={Math.round(config.minNoticeMin / 60)}
+                onChange={(e) => setConfig({ ...config, minNoticeMin: Math.max(0, Number(e.target.value) || 0) * 60 })} />
+            </label>
+          )}
+          <p className="basis-full text-xs text-ace-muted">{config.noticeMode === 'nextDay'
+            ? 'Prospects can book from 12:00 AM Eastern tomorrow onward. Today is never offered.'
+            : 'Prospects can book any open time at least this many hours from now.'}</p>
           <button className="btn-primary min-h-[44px]" onClick={() => run(async () => setConfig(await saveBookingConfig(config)), 'Weekly hours saved')}>Save hours</button>
         </div>
       </section>

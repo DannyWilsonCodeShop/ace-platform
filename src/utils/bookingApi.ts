@@ -9,7 +9,7 @@ export const BOOKING_API = 'https://zuq0ae5dqf.execute-api.us-east-1.amazonaws.c
 export const TZ = 'America/New_York';
 
 export interface Window { start: string; end: string }
-export interface BookingConfig { weekly: Record<string, Window[]>; openDays: 7 | 14; minNoticeMin: number }
+export interface BookingConfig { weekly: Record<string, Window[]>; openDays: 7 | 14; noticeMode: 'nextDay' | 'hours'; minNoticeMin: number }
 export interface AdminSlot { start: string; end: string; status: 'open' | 'blocked' | 'booked' }
 export interface Booking {
   id: string; start: string; end: string; name: string; email: string; phone: string; note?: string;
