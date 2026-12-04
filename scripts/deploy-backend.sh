@@ -20,6 +20,15 @@ if [ "amplify-aceplatform-${ID}-sandbox-${HASH}" != "$EXPECTED_STACK" ]; then
   exit 1
 fi
 
+# Synthesize the backend and compare every root/nested template with the deployed one.
+# Aborts (set -e) on any added/removed resource, type change, or non-asset property change.
+# Pass --check-only to stop after the gate without backing up or deploying.
+SYNTH=$(mktemp -d)
+CDK_OUTDIR="$SYNTH" CDK_CONTEXT_JSON='{"amplify-backend-namespace":"ace-platform","amplify-backend-name":"'"$ID"'","amplify-backend-type":"sandbox"}' \
+  npx tsx amplify/backend.ts >/dev/null
+grep -q call_scheduled "$SYNTH"/asset.*.graphql || echo "note: schema asset lacks call_scheduled"
+python3 scripts/backend-diff-gate.py "$SYNTH" "$EXPECTED_STACK"
+if [ "${1:-}" = "--check-only" ]; then echo "Check only: not deploying."; exit 0; fi
 # Back up the data tables first.
 TS=$(date +%Y%m%d%H%M%S)
 for T in Quote Client; do

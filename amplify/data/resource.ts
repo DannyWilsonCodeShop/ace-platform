@@ -17,7 +17,7 @@ const schema = a.schema({
   // === Quotes ===
   Quote: a.model({
     serviceType: a.enum(['event', 'digital']),
-    status: a.enum(['new', 'reviewed', 'quoted', 'accepted', 'declined', 'expired']),
+    status: a.enum(['new', 'reviewed', 'quoted', 'accepted', 'declined', 'expired', 'call_scheduled']),
 
     // Contact
     firstName: a.string().required(),
