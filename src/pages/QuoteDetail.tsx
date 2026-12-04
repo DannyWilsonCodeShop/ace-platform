@@ -28,6 +28,7 @@ export default function QuoteDetail() {
   const navigate = useNavigate();
   const [quote, setQuote] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [notes, setNotes] = useState('');
   const [quotedAmount, setQuotedAmount] = useState('');
@@ -43,7 +44,7 @@ export default function QuoteDetail() {
       setQuote(data);
       setNotes(data?.internalNotes || '');
       setQuotedAmount(data?.quotedAmount?.toString() || '');
-    }).catch(console.error).finally(() => setLoading(false));
+    }).catch(err => { console.error(err); setLoadError(err?.message || 'Unknown error'); }).finally(() => setLoading(false));
   }, [id]);
 
   const handleUpdateStatus = async (status: string) => {
@@ -150,6 +151,7 @@ export default function QuoteDetail() {
     finally { setSaving(false); }
   };
   if (loading) return <div className="text-ace-muted">Loading quote...</div>;
+  if (loadError) return <div className="card border-red-500/40 text-red-400 text-sm" role="alert">Could not load this lead: {loadError}. It is not deleted; reload to retry.</div>;
   if (!quote) return <div className="text-ace-muted">Quote not found.</div>;
 
   // Parse JSON fields safely

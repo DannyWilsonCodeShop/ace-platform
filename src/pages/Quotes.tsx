@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { listQuotes } from '../utils/api';
+import { listQuotesResult } from '../utils/api';
 import { openQuoteAsDeal } from '../projects/promoteQuote';
 import { FileText, Clock, ChevronRight, Briefcase } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
@@ -19,6 +19,8 @@ export default function Quotes() {
   const [quotes, setQuotes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
 
   // "Open as deal": find-or-create the client, link Quote.clientId, and route
@@ -41,10 +43,12 @@ export default function Quotes() {
   useEffect(() => {
     async function load() {
       try {
-        const data = await listQuotes();
-        setQuotes(data);
-      } catch (err) {
+        const { items, warning } = await listQuotesResult();
+        setQuotes(items);
+        if (warning) setWarning(warning);
+      } catch (err: any) {
         console.error('Failed to load quotes:', err);
+        setLoadError(err?.message || 'Unknown error');
       } finally {
         setLoading(false);
       }
@@ -75,13 +79,23 @@ export default function Quotes() {
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {loadError && (
+        <div className="card mb-4 border-red-500/40 text-red-400 text-sm" role="alert">
+          Could not load leads: {loadError}. Your leads are not deleted; reload to retry.
+        </div>
+      )}
+      {warning && (
+        <div className="card mb-4 border-yellow-500/40 text-yellow-400 text-sm" role="alert">
+          Some leads may be missing from this list: {warning}
+        </div>
+      )}
+      {filtered.length === 0 && !loadError ? (
         <div className="card text-center py-12">
           <FileText size={40} className="text-ace-muted mx-auto mb-4" />
           <p className="text-ace-muted">No quotes yet.</p>
           <p className="text-ace-muted text-sm mt-1">They'll appear here when customers submit from the website.</p>
         </div>
-      ) : (
+      ) : filtered.length === 0 ? null : (
         <div className="space-y-3">
           {filtered.map(quote => (
             <Link key={quote.id} to={`/quotes/${quote.id}`} className="card block hover:border-ace-purple/30 transition-colors">

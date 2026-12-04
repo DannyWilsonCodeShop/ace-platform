@@ -37,52 +37,84 @@ export async function graphql(query: string, variables?: Record<string, any>) {
 }
 
 // === Quote queries ===
-export async function listQuotes() {
-  const data = await graphql(`
+// Like graphql(), but returns partial data plus the errors array instead of
+// throwing, so callers can keep the records AppSync did return.
+export async function graphqlRaw(query: string, variables?: Record<string, any>) {
+  const token = await getAuthToken();
+  const response = await fetch(GRAPHQL_ENDPOINT, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': token,
+    },
+    body: JSON.stringify({ query, variables }),
+  });
+  const result = await response.json();
+  return { data: result.data ?? null, errors: (result.errors || []) as any[] };
+}
+const QUOTE_CORE_FIELDS = `
+  id serviceType status createdAt updatedAt
+  firstName lastName email phone organization howHeard
+  eventType eventDates sameServicesAllDates services perDayDetails
+  genre speeches budget venueName venueAddress roomName
+  floorAccess indoorOutdoor roomSize powerAvailability loadInTime
+  micWireless micWired auxInputs monitorSpeakers additionalNotes
+  digitalServices projectDescription hasExisting existingUrl
+  pageCount timeline features designDirection referenceSites
+  digitalBudget ongoingSupport digitalNotes
+  aiAnalysis internalNotes assignedTo quotedAmount finalAmount source
+  platform clientId
+`;
+// Added after the first records were written. If the deployed AppSync schema
+// does not have them yet, the whole query fails validation, so we retry
+// without them instead of hiding every lead.
+const QUOTE_NEW_FIELDS = `currentWebsite businessOffer targetCustomers preferredContact bestCallTime`;
+const isUnknownFieldError = (errors: any[]) =>
+  errors.some(e => /Cannot query field|FieldUndefined|ValidationError/i.test(`${e?.errorType || ''} ${e?.message || ''}`));
+const errorSummary = (errors: any[]) =>
+  errors.map(e => e?.message).filter(Boolean).slice(0, 3).join('; ') || 'GraphQL error';
+
+export interface QuotesResult { items: any[]; warning?: string }
+
+export async function listQuotesResult(): Promise<QuotesResult> {
+  const run = (fields: string) => graphqlRaw(`
     query ListQuotes {
       listQuotes(limit: 100) {
-        items {
-          id serviceType status createdAt updatedAt
-          firstName lastName email phone organization howHeard
-          eventType eventDates sameServicesAllDates services perDayDetails
-          genre speeches budget venueName venueAddress roomName
-          floorAccess indoorOutdoor roomSize powerAvailability loadInTime
-          micWireless micWired auxInputs monitorSpeakers additionalNotes
-          digitalServices projectDescription hasExisting existingUrl
-          pageCount timeline features designDirection referenceSites
-          digitalBudget ongoingSupport digitalNotes
-          currentWebsite businessOffer targetCustomers preferredContact bestCallTime
-          aiAnalysis internalNotes assignedTo quotedAmount finalAmount source
-          platform clientId
-        }
+        items { ${fields} }
       }
     }
   `);
-  return data?.listQuotes?.items || [];
+  let res = await run(`${QUOTE_CORE_FIELDS} ${QUOTE_NEW_FIELDS}`);
+  if (!res.data?.listQuotes && isUnknownFieldError(res.errors)) {
+    console.warn('listQuotes: retrying without new fields:', res.errors);
+    res = await run(QUOTE_CORE_FIELDS);
+  }
+  const items = (res.data?.listQuotes?.items || []).filter(Boolean);
+  if (res.errors.length) {
+    console.error('GraphQL errors:', res.errors);
+    if (!res.data?.listQuotes) throw new Error(errorSummary(res.errors));
+    return { items, warning: errorSummary(res.errors) };
+  }
+  return { items };
 }
-
+export async function listQuotes() {
+  return (await listQuotesResult()).items;
+}
 export async function getQuote(id: string) {
-  const data = await graphql(`
+  const run = (fields: string) => graphqlRaw(`
     query GetQuote($id: ID!) {
-      getQuote(id: $id) {
-        id serviceType status createdAt updatedAt
-        firstName lastName email phone organization howHeard
-        eventType eventDates sameServicesAllDates services perDayDetails
-        genre speeches budget venueName venueAddress roomName
-        floorAccess indoorOutdoor roomSize powerAvailability loadInTime
-        micWireless micWired auxInputs monitorSpeakers additionalNotes
-        digitalServices projectDescription hasExisting existingUrl
-        pageCount timeline features designDirection referenceSites
-        digitalBudget ongoingSupport digitalNotes
-        currentWebsite businessOffer targetCustomers preferredContact bestCallTime
-        aiAnalysis internalNotes assignedTo quotedAmount finalAmount source
-        platform clientId
-      }
+      getQuote(id: $id) { ${fields} }
     }
   `, { id });
-  return data?.getQuote;
+  let res = await run(`${QUOTE_CORE_FIELDS} ${QUOTE_NEW_FIELDS}`);
+  if (!res.data?.getQuote && isUnknownFieldError(res.errors)) {
+    console.warn('getQuote: retrying without new fields:', res.errors);
+    res = await run(QUOTE_CORE_FIELDS);
+  }
+  if (res.errors.length) console.error('GraphQL errors:', res.errors);
+  if (!res.data?.getQuote && res.errors.length) throw new Error(errorSummary(res.errors));
+  return res.data?.getQuote;
 }
-
 export async function updateQuote(input: Record<string, any>) {
   const data = await graphql(`
     mutation UpdateQuote($input: UpdateQuoteInput!) {
