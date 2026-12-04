@@ -22,6 +22,7 @@ import Crew from './pages/Crew';
 import Subscribers from './pages/Subscribers';
 import Campaigns from './pages/Campaigns';
 import Settings from './pages/Settings';
+import Availability from './pages/Availability';
 
 // Customer portal pages
 import CustomerLayout from './layouts/CustomerLayout';
@@ -94,6 +95,7 @@ function AppContent({ signOut, user }: { signOut: (() => void) | undefined; user
         <Route path="/crew" element={<Crew />} />
         <Route path="/subscribers" element={<Subscribers />} />
         <Route path="/campaigns" element={<Campaigns />} />
+        <Route path="/availability" element={<Availability />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
