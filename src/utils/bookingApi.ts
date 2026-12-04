@@ -14,6 +14,7 @@ export interface AdminSlot { start: string; end: string; status: 'open' | 'block
 export interface Booking {
   id: string; start: string; end: string; name: string; email: string; phone: string; note?: string;
   status: 'confirmed' | 'cancelled'; provider?: string; meetLink?: string;
+  leadId?: string; leadName?: string;
 }
 
 async function call(method: string, path: string, body?: unknown) {
@@ -35,6 +36,16 @@ export const listAdminSlots = async (): Promise<AdminSlot[]> => (await call('GET
 export const setBlocked = (target: { start: string } | { date: string }, blocked: boolean) => call('POST', 'block', { ...target, blocked });
 export const setExtraSlot = (start: string, on: boolean) => call('POST', 'extra', { start, on });
 export const listBookings = async (): Promise<Booking[]> => (await call('GET', 'bookings')).bookings;
+/** All bookings (past, future, cancelled) linked to one lead. */
+export const listLeadBookings = async (leadId: string): Promise<Booking[]> =>
+  (await call('GET', `bookings?leadId=${encodeURIComponent(leadId)}`)).bookings;
+export const linkBooking = (bookingId: string, leadId: string) => call('POST', 'link', { bookingId, leadId });
+/** The call to show on a lead: next upcoming booked call, else the latest booked, else the latest cancelled. */
+export function pickCall(list: Booking[], now = Date.now()): Booking | null {
+  const byStart = [...list].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  const live = byStart.filter((b) => b.status !== 'cancelled');
+  return live.find((b) => Date.parse(b.end) >= now) || live[live.length - 1] || byStart[byStart.length - 1] || null;
+}
 export const cancelBooking = (start: string, id: string) => call('POST', 'cancel', { start, id });
 
 // --- Eastern time helpers (DST-safe via Intl) ---

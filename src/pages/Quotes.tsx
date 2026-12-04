@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { listQuotesResult } from '../utils/api';
+import { listBookings } from '../utils/bookingApi';
 import { openQuoteAsDeal } from '../projects/promoteQuote';
 import { FileText, Clock, ChevronRight, Briefcase } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
@@ -8,12 +9,14 @@ import { formatDistanceToNow } from 'date-fns';
 const statusBadge: Record<string, string> = {
   new: 'badge badge-new',
   reviewed: 'badge badge-reviewed',
+  call_scheduled: 'badge badge-reviewed',
   quoted: 'badge badge-quoted',
   accepted: 'badge badge-accepted',
   declined: 'badge badge-declined',
   expired: 'badge badge-declined',
 };
 
+const statusLabel = (s: string) => (s === 'call_scheduled' ? 'Call scheduled' : s);
 export default function Quotes() {
   const navigate = useNavigate();
   const [quotes, setQuotes] = useState<any[]>([]);
@@ -21,6 +24,7 @@ export default function Quotes() {
   const [filter, setFilter] = useState('all');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
+  const [callLeads, setCallLeads] = useState<Set<string>>(new Set());
   const [opening, setOpening] = useState<string | null>(null);
 
   // "Open as deal": find-or-create the client, link Quote.clientId, and route
@@ -54,6 +58,10 @@ export default function Quotes() {
       }
     }
     load();
+    // Best effort: tag leads that have an upcoming booked call.
+    listBookings()
+      .then(b => setCallLeads(new Set(b.filter(x => x.status === 'confirmed' && x.leadId).map(x => x.leadId as string))))
+      .catch(() => {});
   }, []);
 
   const filtered = filter === 'all' ? quotes : quotes.filter(q => q.status === filter);
@@ -65,7 +73,7 @@ export default function Quotes() {
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold">Leads</h1>
         <div className="flex gap-2">
-          {['all', 'new', 'reviewed', 'quoted', 'accepted'].map(s => (
+          {['all', 'new', 'reviewed', 'call_scheduled', 'quoted', 'accepted'].map(s => (
             <button
               key={s}
               onClick={() => setFilter(s)}
@@ -73,7 +81,7 @@ export default function Quotes() {
                 filter === s ? 'border-ace-purple text-white bg-ace-purple/10' : 'border-ace-border text-ace-muted hover:text-white'
               }`}
             >
-              {s.charAt(0).toUpperCase() + s.slice(1)}
+              {s === 'call_scheduled' ? 'Call scheduled' : s.charAt(0).toUpperCase() + s.slice(1)}
             </button>
           ))}
         </div>
@@ -103,7 +111,8 @@ export default function Quotes() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-3 mb-1">
                     <h3 className="font-semibold truncate">{quote.firstName} {quote.lastName}</h3>
-                    <span className={statusBadge[quote.status || 'new']}>{quote.status || 'new'}</span>
+                    <span className={statusBadge[quote.status || 'new']}>{statusLabel(quote.status || 'new')}</span>
+                    {callLeads.has(quote.id) && <span className="text-xs px-2 py-0.5 rounded-full border border-ace-cyan/30 text-ace-cyan">Call booked</span>}
                   </div>
                   <div className="flex items-center gap-4 text-sm text-ace-muted">
                     <span>{quote.serviceType === 'digital'

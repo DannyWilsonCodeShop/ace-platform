@@ -5,11 +5,13 @@ import { openQuoteAsDeal } from '../projects/promoteQuote';
 import { enrollClient, sendCampaignStep } from '../campaigns/campaigns';
 import { ArrowLeft, MapPin, Music, Mic, Users, DollarSign, Brain, CheckCircle, XCircle, Calendar, Clock, Briefcase } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
+import { listLeadBookings, pickCall, etFull, type Booking } from '../utils/bookingApi';
 import NdaPanel from '../components/NdaPanel';
 
-const statusOptions = ['new', 'reviewed', 'quoted', 'accepted', 'declined', 'expired'];
+const statusOptions = ['new', 'reviewed', 'call_scheduled', 'quoted', 'accepted', 'declined', 'expired'];
+const statusLabels: Record<string, string> = { call_scheduled: 'Call scheduled' };
 const statusColors: Record<string, string> = {
-  new: 'badge-new', reviewed: 'badge-reviewed', quoted: 'badge-quoted',
+  new: 'badge-new', reviewed: 'badge-reviewed', call_scheduled: 'badge-reviewed', quoted: 'badge-quoted',
   accepted: 'badge-accepted', declined: 'badge-declined', expired: 'badge-declined',
 };
 
@@ -30,6 +32,7 @@ export default function QuoteDetail() {
   const [quote, setQuote] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [call, setCall] = useState<Booking | null>(null);
   const [saving, setSaving] = useState(false);
   const [notes, setNotes] = useState('');
   const [quotedAmount, setQuotedAmount] = useState('');
@@ -48,6 +51,10 @@ export default function QuoteDetail() {
     }).catch(err => { console.error(err); setLoadError(err?.message || 'Unknown error'); }).finally(() => setLoading(false));
   }, [id]);
 
+  useEffect(() => {
+    if (!id) return;
+    listLeadBookings(id).then(l => setCall(pickCall(l))).catch(() => setCall(null));
+  }, [id]);
   const handleUpdateStatus = async (status: string) => {
     if (!id) return;
     setSaving(true);
@@ -170,7 +177,7 @@ export default function QuoteDetail() {
           <h1 className="text-2xl font-bold">{quote.firstName} {quote.lastName}</h1>
           <p className="text-ace-muted text-sm">{quote.email} • {quote.phone}</p>
         </div>
-        <span className={`badge ${statusColors[quote.status || 'new']}`}>{quote.status || 'new'}</span>
+        <span className={`badge ${statusColors[quote.status || 'new']}`}>{statusLabels[quote.status || 'new'] || quote.status || 'new'}</span>
       </div>
 
       {/* Status */}
@@ -180,12 +187,24 @@ export default function QuoteDetail() {
           {statusOptions.map(s => (
             <button key={s} onClick={() => handleUpdateStatus(s)} disabled={saving}
               className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${quote.status === s ? 'border-ace-purple bg-ace-purple/15 text-white' : 'border-[rgba(255,255,255,0.06)] text-ace-muted hover:text-white'}`}>
-              {s}
+              {statusLabels[s] || s}
             </button>
           ))}
         </div>
       </div>
 
+      {call && (
+        <div className="card mb-6">
+          <h2 className="text-lg font-semibold mb-2 flex items-center gap-2"><Calendar size={18} className="text-ace-cyan" /> Call</h2>
+          <div className="text-sm space-y-1">
+            <div>{etFull(call.start)}</div>
+            <div className={call.status === 'cancelled' ? 'text-red-400' : 'text-ace-cyan'}>{call.status === 'cancelled' ? 'Cancelled' : 'Booked'}</div>
+            {call.meetLink
+              ? <a className="text-ace-cyan" href={call.meetLink} target="_blank" rel="noreferrer">Google Meet link</a>
+              : <span className="text-ace-muted">Phone call</span>}
+          </div>
+        </div>
+      )}
       <div className="grid lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
 

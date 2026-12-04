@@ -1,13 +1,44 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { listQuotes } from '../utils/api';
 import { CalendarClock, Copy, Trash2, Plus } from 'lucide-react';
 import {
-  getBookingConfig, saveBookingConfig, listAdminSlots, setBlocked, setExtraSlot, listBookings, cancelBooking,
+  getBookingConfig, saveBookingConfig, listAdminSlots, setBlocked, setExtraSlot, listBookings, cancelBooking, linkBooking,
   etDateKey, etTime, etDayLabel, etFull, etToUtcIso,
   type AdminSlot, type Booking, type BookingConfig, type Window,
 } from '../utils/bookingApi';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const BOOK_URL = 'https://atlantacreativeexchange.com/book.html';
+
+function LinkLead({ booking, onLink }: { booking: Booking; onLink: (leadId: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [leads, setLeads] = useState<any[]>([]);
+  const [q, setQ] = useState('');
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    if (open && leads.length === 0) listQuotes().then(setLeads).catch((e) => setErr(e?.message || 'Could not load leads'));
+  }, [open, leads.length]);
+  const term = q.trim().toLowerCase();
+  const matches = term
+    ? leads.filter((l) => `${l.firstName || ''} ${l.lastName || ''} ${l.email || ''}`.toLowerCase().includes(term)).slice(0, 8)
+    : [];
+  if (!open) return <button className="btn-secondary min-h-[44px]" onClick={() => setOpen(true)}>Link to lead</button>;
+  return (
+    <div className="w-full space-y-2">
+      <input className="input w-full min-h-[44px]" placeholder="Search leads by name or email" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search leads" />
+      {err && <div className="text-red-400 text-xs">{err}</div>}
+      {matches.map((l) => (
+        <button key={l.id} disabled={l.id === booking.leadId} className="block w-full text-left text-sm px-3 py-2 rounded-lg border border-ace-border hover:border-ace-purple disabled:opacity-50"
+          onClick={() => { onLink(l.id); setOpen(false); setQ(''); }}>
+          {l.firstName} {l.lastName} &middot; {l.email}
+        </button>
+      ))}
+      {term && matches.length === 0 && !err && <div className="text-ace-muted text-xs">No matching leads.</div>}
+      <button className="text-xs text-ace-muted" onClick={() => setOpen(false)}>Close</button>
+    </div>
+  );
+}
 
 export default function Availability() {
   const [config, setConfig] = useState<BookingConfig | null>(null);
@@ -162,11 +193,15 @@ export default function Availability() {
               <div className="font-medium">{etFull(b.start)}</div>
               <div>{b.name} &middot; {b.email} &middot; {b.phone}</div>
               {b.note && <div className="text-ace-muted mt-1">{b.note}</div>}
+              <div className="mt-1">Lead: {b.leadId ? <Link className="text-ace-cyan" to={`/quotes/${b.leadId}`}>{b.leadName || 'View lead'}</Link> : <span className="text-ace-muted">not linked</span>}</div>
               {b.meetLink ? <a className="text-ace-cyan" href={b.meetLink} target="_blank" rel="noreferrer">Google Meet link</a> : <span className="text-ace-muted">Phone call</span>}
             </div>
+            <div className="flex flex-wrap gap-2 items-start">
+            <LinkLead booking={b} onLink={(leadId) => run(() => linkBooking(b.id, leadId), 'Booking linked to lead')} />
             <button className="btn-secondary min-h-[44px]" onClick={() => {
               if (window.confirm(`Cancel the call with ${b.name}? They will be emailed.`)) run(() => cancelBooking(b.start, b.id), 'Booking cancelled');
             }}>Cancel call</button>
+            </div>
           </div>
         ))}
       </section>
