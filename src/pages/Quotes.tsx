@@ -92,7 +92,9 @@ export default function Quotes() {
                     <span className={statusBadge[quote.status || 'new']}>{quote.status || 'new'}</span>
                   </div>
                   <div className="flex items-center gap-4 text-sm text-ace-muted">
-                    <span>{quote.serviceType === 'digital' ? 'Digital Project' : quote.eventType || 'Event'}</span>
+                    <span>{quote.serviceType === 'digital'
+                      ? [Array.isArray(quote.digitalServices) && quote.digitalServices.length ? quote.digitalServices.join(', ') : 'Digital Project', quote.organization].filter(Boolean).join(' · ')
+                      : quote.eventType || 'Event'}</span>
                     {quote.createdAt && (
                       <span className="flex items-center gap-1">
                         <Clock size={12} />

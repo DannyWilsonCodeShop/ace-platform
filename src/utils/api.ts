@@ -51,6 +51,7 @@ export async function listQuotes() {
           digitalServices projectDescription hasExisting existingUrl
           pageCount timeline features designDirection referenceSites
           digitalBudget ongoingSupport digitalNotes
+          currentWebsite businessOffer targetCustomers preferredContact bestCallTime
           aiAnalysis internalNotes assignedTo quotedAmount finalAmount source
           platform clientId
         }
@@ -73,6 +74,7 @@ export async function getQuote(id: string) {
         digitalServices projectDescription hasExisting existingUrl
         pageCount timeline features designDirection referenceSites
         digitalBudget ongoingSupport digitalNotes
+        currentWebsite businessOffer targetCustomers preferredContact bestCallTime
         aiAnalysis internalNotes assignedTo quotedAmount finalAmount source
         platform clientId
       }

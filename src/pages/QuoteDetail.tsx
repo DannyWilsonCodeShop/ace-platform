@@ -256,26 +256,38 @@ export default function QuoteDetail() {
           )}
 
           {/* Notes */}
-          <div className="card">
-            <h2 className="text-lg font-semibold mb-3">Event Flow & Special Instructions</h2>
-            <p className="text-sm">{quote.additionalNotes || '—'}</p>
-          </div>
+          {isEvent && (
+            <div className="card">
+              <h2 className="text-lg font-semibold mb-3">Event Flow & Special Instructions</h2>
+              <p className="text-sm">{quote.additionalNotes || '—'}</p>
+            </div>
+          )}
 
           {/* Digital */}
           {quote.serviceType === 'digital' && (
             <div className="card">
               <h2 className="text-lg font-semibold mb-3 flex items-center gap-2"><Brain size={18} className="text-ace-purple" /> Digital Project</h2>
               <Field label="Services" value={Array.isArray(quote.digitalServices) ? quote.digitalServices.join(', ') : quote.digitalServices} />
+              <Field label="Current Website" value={quote.currentWebsite} />
+              <Field label="What the Business Offers" value={quote.businessOffer} />
+              <Field label="Target Customers" value={quote.targetCustomers} />
               <Field label="Description" value={quote.projectDescription} />
               <Field label="Existing Site" value={quote.hasExisting} />
               <Field label="URL" value={quote.existingUrl} />
-              <Field label="Pages / Screens" value={quote.pageCount} />
               <Field label="Timeline" value={quote.timeline} />
               <Field label="Features" value={Array.isArray(quote.features) ? quote.features.join(', ') : quote.features} />
-              <Field label="Design Direction" value={quote.designDirection} />
-              <Field label="Reference Sites" value={quote.referenceSites} />
               <Field label="Budget" value={quote.digitalBudget} />
-              <Field label="Ongoing Support" value={quote.ongoingSupport} />
+              <Field label="Preferred Contact" value={quote.preferredContact} />
+              <Field label="Best Time to Call" value={quote.bestCallTime} />
+              {[
+                ['Platform', quote.platform],
+                ['Pages / Screens', quote.pageCount],
+                ['Design Direction', quote.designDirection],
+                ['Reference Sites', quote.referenceSites],
+                ['Ongoing Support', quote.ongoingSupport],
+              ].filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== '').map(([l, v]) => (
+                <Field key={l as string} label={l as string} value={v} />
+              ))}
               <Field label="Notes" value={quote.digitalNotes} />
             </div>
           )}

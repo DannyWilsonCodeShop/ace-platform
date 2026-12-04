@@ -63,6 +63,11 @@ const schema = a.schema({
     digitalBudget: a.string(),
     ongoingSupport: a.string(),
     digitalNotes: a.string(),
+    currentWebsite: a.string(),
+    businessOffer: a.string(),
+    targetCustomers: a.string(),
+    preferredContact: a.string(),
+    bestCallTime: a.string(),
 
     // Internal (admin-only)
     aiAnalysis: a.string(),
