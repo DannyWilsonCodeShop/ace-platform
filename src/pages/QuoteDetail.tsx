@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { getQuote, updateQuote, listCampaigns, listCampaignStepsByCampaign } from '../utils/api';
+import { getQuote, updateQuote, listCampaigns, listCampaignStepsByCampaign, sendQuoteEmail } from '../utils/api';
 import { openQuoteAsDeal } from '../projects/promoteQuote';
 import { enrollClient, sendCampaignStep } from '../campaigns/campaigns';
 import { ArrowLeft, MapPin, Music, Mic, Users, DollarSign, Brain, CheckCircle, XCircle, Calendar, Clock, Briefcase } from 'lucide-react';
@@ -31,6 +31,11 @@ export default function QuoteDetail() {
   const [saving, setSaving] = useState(false);
   const [notes, setNotes] = useState('');
   const [quotedAmount, setQuotedAmount] = useState('');
+  // Project (app/website) quote email fields, typed by the owner.
+  const [scopeSummary, setScopeSummary] = useState('');
+  const [recommendation, setRecommendation] = useState('');
+  const [paymentTerms, setPaymentTerms] = useState('');
+  const [clientNotes, setClientNotes] = useState('');
 
   useEffect(() => {
     if (!id) return;
@@ -102,42 +107,48 @@ export default function QuoteDetail() {
   };
 
   const handleSendQuoteToClient = async () => {
-    if (!quote || !quotedAmount) return;
+    if (!quote) return;
+    const isDigital = quote.serviceType === 'digital';
+    if (isDigital ? !(scopeSummary.trim() || recommendation.trim()) : !quotedAmount) return;
     setSaving(true);
     try {
-      const amount = parseFloat(quotedAmount);
-      const response = await fetch('https://zuq0ae5dqf.execute-api.us-east-1.amazonaws.com/send-quote', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          quoteId: id,
-          clientName: `${quote.firstName} ${quote.lastName}`,
-          clientEmail: quote.email,
-          eventType: quote.eventType,
-          eventDates: eventDates,
-          services: services,
-          venueName: quote.venueName,
-          roomSize: quote.roomSize,
-          lineItems: [{ description: services.join(' + ') || 'Services', quantity: 1, unitPrice: amount, total: amount }],
-          subtotal: amount,
-          discount: 0,
-          total: amount,
-          depositRequired: Math.round(amount * 0.5),
-          notes: notes || '',
-          validUntil: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
-        }),
-      });
-      const result = await response.json();
-      if (result.success) {
-        alert(`Quote sent to ${quote.email}!`);
-        await handleUpdateStatus('quoted');
-      } else {
-        alert('Failed to send: ' + (result.error || 'Unknown error'));
-      }
-    } catch (err) { console.error(err); alert('Failed to send quote.'); }
+      const amount = quotedAmount ? parseFloat(quotedAmount) : 0;
+      const payload = isDigital
+        ? {
+            quoteId: id,
+            scopeSummary: scopeSummary.trim(),
+            recommendation: recommendation.trim(),
+            amount: amount > 0 ? amount : undefined,
+            paymentTerms: amount > 0 ? paymentTerms.trim() : '',
+            notes: clientNotes.trim(),
+          }
+        : {
+            quoteId: id,
+            clientName: `${quote.firstName} ${quote.lastName}`,
+            clientEmail: quote.email,
+            eventType: quote.eventType,
+            eventDates: eventDates,
+            services: services,
+            venueName: quote.venueName,
+            roomSize: quote.roomSize,
+            lineItems: [{ description: services.join(' + ') || 'Services', quantity: 1, unitPrice: amount, total: amount }],
+            subtotal: amount,
+            discount: 0,
+            total: amount,
+            depositRequired: Math.round(amount * 0.5),
+            notes: notes || '',
+            validUntil: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+          };
+      // Throws unless the Lambda confirms the email was sent.
+      await sendQuoteEmail(payload);
+      alert(`Quote sent to ${quote.email}!`);
+      await handleUpdateStatus('quoted');
+    } catch (err: any) {
+      console.error(err);
+      alert('The quote was not sent: ' + (err?.message || 'Unknown error'));
+    }
     finally { setSaving(false); }
   };
-
   if (loading) return <div className="text-ace-muted">Loading quote...</div>;
   if (!quote) return <div className="text-ace-muted">Quote not found.</div>;
 
@@ -320,8 +331,18 @@ export default function QuoteDetail() {
             <button onClick={handleSaveNotes} disabled={saving} className="btn-primary w-full text-sm">{saving ? 'Saving...' : 'Save'}</button>
           </div>
 
+          {!isEvent && (
+            <div className="card">
+              <h3 className="font-semibold mb-1">Project quote email</h3>
+              <p className="text-ace-muted text-xs mb-3">This is what the client reads. The amount above is optional. If you leave it empty, no price is shown.</p>
+              <textarea value={scopeSummary} onChange={e => setScopeSummary(e.target.value)} className="input min-h-[80px] resize-y mb-3" placeholder="Scope summary: what we will build" />
+              <textarea value={recommendation} onChange={e => setRecommendation(e.target.value)} className="input min-h-[80px] resize-y mb-3" placeholder="Recommended package or approach" />
+              <textarea value={paymentTerms} onChange={e => setPaymentTerms(e.target.value)} className="input min-h-[60px] resize-y mb-3" placeholder="Payment terms (optional, shown only with an amount). Write them in your own words." />
+              <textarea value={clientNotes} onChange={e => setClientNotes(e.target.value)} className="input min-h-[60px] resize-y" placeholder="Notes for the client (optional)" />
+            </div>
+          )}
           <div className="card space-y-2">
-            <button onClick={handleSendQuoteToClient} disabled={saving || !quotedAmount}
+            <button onClick={handleSendQuoteToClient} disabled={saving || (isEvent ? !quotedAmount : !(scopeSummary.trim() || recommendation.trim()))}
               className="w-full flex items-center gap-2 justify-center px-4 py-2.5 rounded-lg bg-ace-purple/15 text-ace-purple border border-ace-purple/20 text-sm">
               <DollarSign size={16}/> Send Quote to Client
             </button>

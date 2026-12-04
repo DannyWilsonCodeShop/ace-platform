@@ -911,3 +911,27 @@ export async function listProjectsByClient(clientId: string) {
   `, { filter: { clientId: { eq: clientId } } });
   return data?.listProjects?.items || [];
 }
+
+// === Send quote email (Lambda /send-quote) ===
+const QUOTE_API = 'https://zuq0ae5dqf.execute-api.us-east-1.amazonaws.com';
+
+/**
+ * Asks the Lambda to email a quote to the client. Resolves only when the
+ * Lambda confirms the email was sent; otherwise throws with a plain message.
+ * The Cognito token is sent so a gateway authorizer can be switched on later
+ * without another admin change.
+ */
+export async function sendQuoteEmail(payload: Record<string, any>) {
+  const token = await getAuthToken();
+  const response = await fetch(`${QUOTE_API}/send-quote`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(payload),
+  });
+  let result: any = {};
+  try { result = await response.json(); } catch { /* non-JSON error body */ }
+  if (!response.ok || !result.success || result.sent !== true) {
+    throw new Error(result.error || `The server did not confirm the email (status ${response.status}).`);
+  }
+  return result;
+}
