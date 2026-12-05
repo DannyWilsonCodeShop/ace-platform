@@ -358,6 +358,18 @@ export default function QuoteDetail() {
             <Field label="May Call" value={quote.mayCall} />
           </div>
 
+          <div className="card space-y-2">
+            <button onClick={handleCopyBookingLink} disabled={bookingLink.state === 'working'}
+              className="w-full min-h-[44px] flex items-center gap-2 justify-center px-4 py-2.5 rounded-lg bg-ace-cyan/15 text-ace-cyan border border-ace-cyan/20 text-sm disabled:opacity-50">
+              <Link2 size={16}/> {bookingLink.state === 'working' ? 'Getting link...' : bookingLink.state === 'copied' ? 'Booking link copied' : 'Copy booking link'}
+            </button>
+            <p className="text-ace-muted text-xs">Paste it into an email. They can pick a call time with their details filled in. The link stays the same and works until they book.</p>
+            {bookingLink.state === 'manual' && bookingLink.url && (
+              <input readOnly value={bookingLink.url} onFocus={e => e.currentTarget.select()} aria-label="Booking link" className="input text-xs" />
+            )}
+            {bookingLink.state === 'error' && <p className="text-red-400 text-xs" role="alert">{bookingLink.error}</p>}
+          </div>
+
           <div className="card">
             <h3 className="font-semibold mb-3 flex items-center gap-2"><DollarSign size={16} className="text-green-400" /> Quote Amount</h3>
             <input type="number" value={quotedAmount} onChange={e => setQuotedAmount(e.target.value)} className="input mb-3" placeholder="0.00" />
@@ -394,18 +406,6 @@ export default function QuoteDetail() {
               <XCircle size={16}/> Decline
             </button>
           </div>
-          <div className="card space-y-2">
-            <button onClick={handleCopyBookingLink} disabled={bookingLink.state === 'working'}
-              className="w-full min-h-[44px] flex items-center gap-2 justify-center px-4 py-2.5 rounded-lg bg-ace-cyan/15 text-ace-cyan border border-ace-cyan/20 text-sm disabled:opacity-50">
-              <Link2 size={16}/> {bookingLink.state === 'working' ? 'Getting link...' : bookingLink.state === 'copied' ? 'Booking link copied' : 'Copy booking link'}
-            </button>
-            <p className="text-ace-muted text-xs">Paste it into an email. They can pick a call time with their details filled in. The link stays the same and works until they book.</p>
-            {bookingLink.state === 'manual' && bookingLink.url && (
-              <input readOnly value={bookingLink.url} onFocus={e => e.currentTarget.select()} aria-label="Booking link" className="input text-xs" />
-            )}
-            {bookingLink.state === 'error' && <p className="text-red-400 text-xs" role="alert">{bookingLink.error}</p>}
-          </div>
-
           <div className="text-xs text-ace-muted space-y-1">
             <div>Submitted: {quote.createdAt && format(parseISO(quote.createdAt), 'MMM d, yyyy h:mm a')}</div>
             <div>Source: {quote.source || '—'}</div>
