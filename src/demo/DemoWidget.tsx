@@ -329,8 +329,20 @@ export function DemoWidget({ demo, onBack, onRefresh, topOffset = 65 }: DemoWidg
             />
           )}
           {elf && <Elf percent={state.slider} dragging={dragging} />}
-          <span className={`absolute left-2 top-2 ${chip}`}>{theme.name}</span>
-          <span className={`absolute right-2 top-2 ${chip}`}>Before</span>
+          <div
+            aria-hidden="true"
+            className="demo-side demo-side-left"
+            style={{ left: 0, width: `${state.slider}%` }}
+          >
+            <span className="demo-side-chip brand-chip">{theme.name}</span>
+          </div>
+          <div
+            aria-hidden="true"
+            className="demo-side demo-side-right"
+            style={{ right: 0, width: `${100 - state.slider}%` }}
+          >
+            <span className="demo-side-chip brand-chip">Before</span>
+          </div>
         </>
       )}
       {!revealed && (

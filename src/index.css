@@ -80,6 +80,18 @@
 .brand-tile:disabled { opacity: 0.6; }
 .brand-chip { background: var(--brand-surface); color: var(--brand-text); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); }
 
+/* Compare labels: each chip stays inside its own side of the divider */
+.demo-side { position: absolute; top: 0; z-index: 6; display: flex; overflow: hidden; padding: 8px 8px 0; pointer-events: none; container-type: inline-size; }
+.demo-side-left { justify-content: flex-start; }
+.demo-side-right { justify-content: flex-end; }
+.demo-side-chip {
+  display: -webkit-box; box-sizing: border-box; max-width: 100%; align-self: flex-start;
+  font-size: 0.6875rem; font-weight: 600; line-height: 1.2; border-radius: 1rem; padding: 0.25rem 0.625rem;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  overflow-wrap: anywhere; transition: opacity 150ms;
+}
+@container (max-width: 39.9px) { .demo-side-chip { opacity: 0; } }
+
 /* Demo widget effects */
 @keyframes demo-shimmer-move {
   0% { background-position: -200% 0; }
