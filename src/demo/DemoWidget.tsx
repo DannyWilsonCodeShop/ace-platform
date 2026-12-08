@@ -142,11 +142,11 @@ function Elf({ percent, dragging }: { percent: number; dragging: boolean }) {
       aria-hidden="true"
       data-testid="demo-elf"
       className="pointer-events-none absolute z-10"
-      style={{ left: `clamp(24px, ${percent}%, calc(100% - 24px))`, bottom: 14, width: 44, height: 44, transform: 'translateX(-50%)' }}
+      style={{ left: `clamp(26px, ${percent}%, calc(100% - 26px))`, bottom: 25, width: 52, height: 52, transform: 'translateX(-50%)' }}
     >
       <svg
-        width="44"
-        height="44"
+        width="52"
+        height="52"
         viewBox="0 0 44 44"
         className={dragging ? 'demo-elf-bob' : undefined}
         style={{ overflow: 'visible', display: 'block', transformOrigin: '50% 100%' }}
@@ -313,6 +313,21 @@ export function DemoWidget({ demo, onBack, onRefresh, topOffset = 65 }: DemoWidg
               ? { left: -22, width: 'calc(100% + 44px)' }
               : { accentColor: 'var(--brand-primary)' }}
           />
+          {elf && (
+            <div
+              aria-hidden="true"
+              data-testid="demo-track"
+              className="pointer-events-none absolute z-[5] rounded-full"
+              style={{
+                left: 0,
+                right: 0,
+                bottom: 24,
+                height: 4,
+                background: `linear-gradient(to right, var(--brand-primary) ${state.slider}%, rgba(255,255,255,0.9) ${state.slider}%)`,
+                boxShadow: '0 1px 3px rgba(0,0,0,0.35)',
+              }}
+            />
+          )}
           {elf && <Elf percent={state.slider} dragging={dragging} />}
           <span className={`absolute left-2 top-2 ${chip}`}>{theme.name}</span>
           <span className={`absolute right-2 top-2 ${chip}`}>Before</span>

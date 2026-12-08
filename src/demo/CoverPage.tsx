@@ -159,8 +159,8 @@ export function CoverPage({ demo, onOpenDemo }: CoverPageProps) {
         {brandVars && demo.brand ? (
           <button type="button" className="cv-btile" style={brandVars} onClick={onOpenDemo}>
             <span className="cv-btile-stripe" aria-hidden="true" />
-            <span className="flex items-center gap-2">
-              <span className="brand-script text-3xl sm:text-4xl break-words" style={{ color: 'var(--bt-primary)' }}>
+            <span className="cv-btile-head flex items-center gap-2">
+              <span className="cv-btile-word brand-script text-3xl sm:text-4xl break-words" style={{ color: 'var(--bt-primary)' }}>
                 {demo.brand.wordmark}
               </span>
               <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
