@@ -6,7 +6,7 @@ import { fetchAuthSession } from 'aws-amplify/auth';
 import { BOOKING_API } from './bookingApi';
 
 export interface DemoImage { key: string; alt: string; url: string }
-export interface DemoTheme { id: string; name: string; key: string; alt: string; url: string }
+export interface DemoTheme { id: string; name: string; key: string; alt: string; url: string; swatch?: { key: string; alt: string; url?: string } }
 export interface DemoPhase { name: string; includes: string; price: string }
 export interface DemoPaymentOption { phase: string; options: string[]; note?: string }
 export interface Demo {

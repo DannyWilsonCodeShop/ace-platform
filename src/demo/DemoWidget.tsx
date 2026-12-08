@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import type { Demo } from '../utils/demoApi';
+import type { Demo, DemoTheme } from '../utils/demoApi';
 import { initialState, reduce, type Event, type State } from './demoMachine';
 import { clipPathFor } from './slider';
 
@@ -22,6 +22,34 @@ function decodeImage(url: string): Promise<void> {
       img.onerror = () => reject(new Error('load failed'));
     }
   });
+}
+
+function Swatch({ theme, onError }: { theme: DemoTheme; onError: () => void }) {
+  const [swatchFailed, setSwatchFailed] = useState(false);
+  const swatchUrl = theme.swatch?.url;
+  useEffect(() => { setSwatchFailed(false); }, [swatchUrl]);
+  if (swatchUrl && !swatchFailed) {
+    return (
+      <img
+        src={swatchUrl}
+        alt={theme.swatch?.alt ?? theme.alt}
+        className="h-16 w-16 rounded-lg object-cover"
+        onError={() => { setSwatchFailed(true); onError(); }}
+      />
+    );
+  }
+  // Fallback: zoomed close-up so the tree outline is not visible.
+  return (
+    <span className="block h-16 w-16 overflow-hidden rounded-lg">
+      <img
+        src={theme.url}
+        alt={theme.alt}
+        className="h-full w-full object-cover"
+        style={{ transform: 'scale(2.8)', transformOrigin: '50% 55%' }}
+        onError={onError}
+      />
+    </span>
+  );
 }
 
 interface DemoWidgetProps {
@@ -54,7 +82,11 @@ export function DemoWidget({ demo, onBack, onRefresh }: DemoWidgetProps) {
 
   // Preload and decode all images on mount.
   useEffect(() => {
-    [data.before.url, ...data.themes.map((t) => t.url)].forEach((u) => { decodeImage(u).catch(() => {}); });
+    [
+      data.before.url,
+      ...data.themes.map((t) => t.url),
+      ...data.themes.map((t) => t.swatch?.url).filter((u): u is string => !!u),
+    ].forEach((u) => { decodeImage(u).catch(() => {}); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -167,7 +199,7 @@ export function DemoWidget({ demo, onBack, onRefresh }: DemoWidgetProps) {
                 state.themeId === t.id ? 'border-ace-purple bg-white/10' : 'border-transparent bg-[#1e1e1e]'
               } disabled:opacity-60`}
             >
-              <img src={t.url} alt={t.alt} className="h-16 w-full rounded-lg object-cover" onError={handleImageError} />
+              <Swatch theme={t} onError={handleImageError} />
               <span>{t.name}</span>
             </button>
           ))}
