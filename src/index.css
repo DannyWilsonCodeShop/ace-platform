@@ -294,3 +294,51 @@
     background: linear-gradient(115deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 28%);
   }
 }
+
+/* Elf slider handle: native range with an invisible 44px thumb, track kept visible */
+.demo-range-elf {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  touch-action: pan-y;
+}
+.demo-range-elf:focus { outline: none; }
+.demo-range-elf::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.demo-range-elf::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.demo-range-elf::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 44px;
+  height: 44px;
+  margin-top: -19px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.demo-range-elf::-moz-range-thumb {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.demo-range-elf:focus-visible::-webkit-slider-runnable-track { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+.demo-range-elf:focus-visible::-moz-range-track { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+@keyframes demo-elf-bob {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-3px) rotate(4deg); }
+}
+.demo-elf-bob { animation: demo-elf-bob 0.45s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .demo-elf-bob { animation: none; }
+}

@@ -135,6 +135,55 @@ function StatusBar() {
   );
 }
 
+/** Decorative cartoon elf that rides the compare slider. Colors come from the brand CSS variables. */
+function Elf({ percent, dragging }: { percent: number; dragging: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="demo-elf"
+      className="pointer-events-none absolute z-10"
+      style={{ left: `clamp(24px, ${percent}%, calc(100% - 24px))`, bottom: 14, width: 44, height: 44, transform: 'translateX(-50%)' }}
+    >
+      <svg
+        width="44"
+        height="44"
+        viewBox="0 0 44 44"
+        className={dragging ? 'demo-elf-bob' : undefined}
+        style={{ overflow: 'visible', display: 'block', transformOrigin: '50% 100%' }}
+      >
+        {/* arms pushing both sides */}
+        <path d="M14 29 L6 27" stroke="var(--brand-primary, #C0222B)" strokeWidth="4" strokeLinecap="round" />
+        <path d="M30 29 L38 27" stroke="var(--brand-primary, #C0222B)" strokeWidth="4" strokeLinecap="round" />
+        <circle cx="5" cy="27" r="2.4" fill="#F6C9A6" />
+        <circle cx="39" cy="27" r="2.4" fill="#F6C9A6" />
+        {/* legs and shoes */}
+        <rect x="16" y="35" width="4.5" height="5" fill="var(--brand-accent, #2E8B4A)" />
+        <rect x="23.5" y="35" width="4.5" height="5" fill="var(--brand-accent, #2E8B4A)" />
+        <ellipse cx="17" cy="41" rx="4.2" ry="2.4" fill="var(--brand-gold, #D9A441)" />
+        <ellipse cx="27" cy="41" rx="4.2" ry="2.4" fill="var(--brand-gold, #D9A441)" />
+        {/* tunic and belt */}
+        <path d="M14 26 Q22 23 30 26 L32 37 L12 37 Z" fill="var(--brand-primary, #C0222B)" />
+        <rect x="13" y="31" width="18" height="3" fill="var(--brand-gold, #D9A441)" />
+        <rect x="20" y="30.5" width="4" height="4" rx="0.8" fill="none" stroke="#fff" strokeWidth="0.8" />
+        {/* ears */}
+        <path d="M11.5 18 L6 14.5 L12.5 14 Z" fill="#F6C9A6" />
+        <path d="M32.5 18 L38 14.5 L31.5 14 Z" fill="#F6C9A6" />
+        {/* face */}
+        <circle cx="22" cy="18" r="9.5" fill="#F9D3B1" />
+        <circle cx="16.8" cy="20.5" r="1.9" fill="#F28B82" opacity="0.65" />
+        <circle cx="27.2" cy="20.5" r="1.9" fill="#F28B82" opacity="0.65" />
+        <circle cx="18.7" cy="17" r="1.1" fill="#2A1A14" />
+        <circle cx="25.3" cy="17" r="1.1" fill="#2A1A14" />
+        <path d="M18.6 21.2 Q22 24.4 25.4 21.2" fill="none" stroke="#2A1A14" strokeWidth="1.2" strokeLinecap="round" />
+        {/* hat */}
+        <path d="M12.5 12 Q22 9 31.5 12 Q29 3.5 33 2 Q23 -1 12.5 12 Z" fill="var(--brand-accent, #2E8B4A)" />
+        <rect x="12" y="10.5" width="20" height="4" rx="2" fill="#fff" />
+        <circle cx="33.5" cy="2.5" r="2.8" fill="var(--brand-gold, #D9A441)" />
+      </svg>
+    </div>
+  );
+}
+
 interface DemoWidgetProps {
   demo: Demo;
   onBack: () => void;
@@ -149,9 +198,21 @@ export function DemoWidget({ demo, onBack, onRefresh, topOffset = 65 }: DemoWidg
   const [slow, setSlow] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [dragging, setDragging] = useState(false);
   const refreshed = useRef(false);
 
   useEffect(() => { setData(demo); }, [demo]);
+
+  useEffect(() => {
+    if (!dragging) return;
+    const stop = () => setDragging(false);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+    return () => {
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+    };
+  }, [dragging]);
 
   const themeIds = useMemo(() => data.themes.map((t) => t.id), [data.themes]);
   const optsRef = useRef({ reducedMotion: reduced, themeIds });
@@ -201,6 +262,7 @@ export function DemoWidget({ demo, onBack, onRefresh, topOffset = 65 }: DemoWidg
 
   const brand = data.brand;
   const b = !!brand;
+  const elf = brand?.sliderHandle === 'elf';
   const transforming = state.phase === 'transforming';
   const revealed = state.phase === 'revealed' && theme;
   const chip = 'brand-chip rounded-full px-3 py-1 text-xs font-semibold';
@@ -243,9 +305,15 @@ export function DemoWidget({ demo, onBack, onRefresh, topOffset = 65 }: DemoWidg
             value={state.slider}
             aria-label="Compare before and after"
             onChange={(e) => dispatch({ type: 'slide', value: Number(e.target.value) })}
-            className="absolute bottom-1 left-2 right-2 h-11 w-[calc(100%-1rem)] cursor-ew-resize"
-            style={{ accentColor: 'var(--brand-primary)' }}
+            onPointerDown={() => setDragging(true)}
+            className={elf
+              ? 'demo-range-elf absolute bottom-1 z-20 h-11 cursor-ew-resize'
+              : 'absolute bottom-1 left-2 right-2 h-11 w-[calc(100%-1rem)] cursor-ew-resize'}
+            style={elf
+              ? { left: -22, width: 'calc(100% + 44px)' }
+              : { accentColor: 'var(--brand-primary)' }}
           />
+          {elf && <Elf percent={state.slider} dragging={dragging} />}
           <span className={`absolute left-2 top-2 ${chip}`}>{theme.name}</span>
           <span className={`absolute right-2 top-2 ${chip}`}>Before</span>
         </>

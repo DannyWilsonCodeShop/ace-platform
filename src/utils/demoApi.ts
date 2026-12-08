@@ -70,6 +70,7 @@ export interface DemoBrand {
   colors: DemoBrandColors;
   font: 'script' | 'default';
   stripes: boolean;
+  sliderHandle?: 'elf' | 'default';
 }
 export interface Demo {
   brand?: DemoBrand;
