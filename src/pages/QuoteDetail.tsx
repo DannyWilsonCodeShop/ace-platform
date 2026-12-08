@@ -8,6 +8,7 @@ import { format, parseISO } from 'date-fns';
 import { listLeadBookings, pickCall, etFull, getBookingLink, type Booking } from '../utils/bookingApi';
 import NdaPanel from '../components/NdaPanel';
 import LeadDemoPanel from '../components/LeadDemoPanel';
+import { splitNotes, joinNotes, type LeadTerms } from '../utils/leadTerms';
 
 const statusOptions = ['new', 'reviewed', 'call_scheduled', 'quoted', 'accepted', 'declined', 'expired'];
 const statusLabels: Record<string, string> = { call_scheduled: 'Call scheduled' };
@@ -37,6 +38,7 @@ export default function QuoteDetail() {
   const [bookingLink, setBookingLink] = useState<{ state: 'idle' | 'working' | 'copied' | 'manual' | 'error'; url?: string; error?: string }>({ state: 'idle' });
   const [saving, setSaving] = useState(false);
   const [notes, setNotes] = useState('');
+  const [terms, setTerms] = useState<LeadTerms | null>(null);
   const [quotedAmount, setQuotedAmount] = useState('');
   // Project (app/website) quote email fields, typed by the owner.
   const [scopeSummary, setScopeSummary] = useState('');
@@ -48,7 +50,9 @@ export default function QuoteDetail() {
     if (!id) return;
     getQuote(id).then(data => {
       setQuote(data);
-      setNotes(data?.internalNotes || '');
+      const split = splitNotes(data?.internalNotes);
+      setNotes(split.text);
+      setTerms(split.terms);
       setQuotedAmount(data?.quotedAmount?.toString() || '');
     }).catch(err => { console.error(err); setLoadError(err?.message || 'Unknown error'); }).finally(() => setLoading(false));
   }, [id]);
@@ -123,9 +127,15 @@ export default function QuoteDetail() {
   const handleSaveNotes = async () => {
     if (!id) return;
     setSaving(true);
-    try { await updateQuote({ id, internalNotes: notes, quotedAmount: quotedAmount ? parseFloat(quotedAmount) : null }); }
+    try { await updateQuote({ id, internalNotes: joinNotes(notes, terms), quotedAmount: quotedAmount ? parseFloat(quotedAmount) : null }); }
     catch (err) { console.error(err); }
     finally { setSaving(false); }
+  };
+
+  const handleSaveTerms = async (next: LeadTerms) => {
+    if (!id) return;
+    await updateQuote({ id, internalNotes: joinNotes(notes, next) });
+    setTerms(next);
   };
 
   const handleSendQuoteToClient = async () => {
@@ -193,6 +203,7 @@ export default function QuoteDetail() {
         <span className={`badge ${statusColors[quote.status || 'new']}`}>{statusLabels[quote.status || 'new'] || quote.status || 'new'}</span>
       </div>
 
+      {id && <LeadDemoPanel leadId={id} terms={terms} onSaveTerms={handleSaveTerms} />}
       {/* Status */}
       <div className="card mb-6">
         <div className="flex items-center gap-2 flex-wrap">
@@ -340,10 +351,10 @@ export default function QuoteDetail() {
 
           {/* AI Analysis - concise, quote first */}
           {quote.aiAnalysis && !quote.aiAnalysis.includes('unavailable') && (
-            <div className="card">
-              <h2 className="text-lg font-semibold mb-3 flex items-center gap-2"><Brain size={18} className="text-ace-magenta" /> AI Quote Recommendation</h2>
-              <pre className="text-sm text-ace-muted whitespace-pre-wrap leading-relaxed max-h-[400px] overflow-y-auto">{quote.aiAnalysis}</pre>
-            </div>
+            <details className="card">
+              <summary className="cursor-pointer text-lg font-semibold flex items-center gap-2"><Brain size={18} className="text-ace-magenta" /> AI Quote Recommendation</summary>
+              <pre className="text-sm text-ace-muted whitespace-pre-wrap leading-relaxed max-h-[400px] overflow-y-auto mt-3">{quote.aiAnalysis}</pre>
+            </details>
           )}
         </div>
 
@@ -379,7 +390,6 @@ export default function QuoteDetail() {
           </div>
 
           {id && <NdaPanel leadId={id} email={quote.email} />}
-          {id && <LeadDemoPanel leadId={id} />}
           {!isEvent && (
             <div className="card">
               <h3 className="font-semibold mb-1">Project quote email</h3>
