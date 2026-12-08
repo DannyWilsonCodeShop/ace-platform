@@ -43,6 +43,43 @@
   .badge-declined { @apply bg-red-500/20 text-red-400; }
 }
 
+/* Self-hosted script face for client-branded demos (SIL OFL, see public/fonts/OFL.txt) */
+@font-face {
+  font-family: 'Pacifico';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/pacifico.woff2') format('woff2');
+}
+
+/* Client-branded demo widget (colors come from CSS custom properties set at runtime) */
+.brand-script { font-family: 'Pacifico', 'Brush Script MT', cursive; font-weight: 400; }
+.brand-serif { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; }
+.brand-btn {
+  background: var(--brand-primary);
+  color: var(--brand-primary-text);
+  border: 0;
+  border-radius: 9999px;
+  min-height: 44px;
+  padding: 0 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.18);
+}
+.brand-btn:disabled { opacity: 0.5; }
+.brand-btn:focus-visible, .brand-tile:focus-visible { outline: 3px solid var(--brand-gold); outline-offset: 2px; }
+.brand-tile {
+  background: var(--brand-surface);
+  color: var(--brand-text);
+  border: 3px solid transparent;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+.brand-tile[aria-pressed='true'] { border-color: var(--brand-accent); }
+.brand-tile:disabled { opacity: 0.6; }
+.brand-chip { background: var(--brand-surface); color: var(--brand-text); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); }
+
 /* Demo widget effects */
 @keyframes demo-shimmer-move {
   0% { background-position: -200% 0; }
@@ -133,4 +170,127 @@
 @media (prefers-reduced-motion: reduce) {
   .cv-reveal { opacity: 1; transform: none; transition: none; }
   .cv-tile, .cv-tile:hover { transition: none; transform: none; }
+}
+
+/* Client-branded demo tile on the cover (colors via --bt-* custom properties) */
+.cv-btile {
+  display: block;
+  width: 100%;
+  text-align: left;
+  position: relative;
+  overflow: hidden;
+  color: var(--bt-text);
+  background: var(--bt-bg);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 1.25rem;
+  padding: 2.25rem 1.5rem 1.75rem;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  transition: transform 0.3s ease;
+}
+.cv-btile:hover, .cv-btile:focus-visible { transform: translateY(-6px); }
+.cv-btile:focus-visible { outline: 3px solid var(--bt-gold); outline-offset: 3px; }
+.cv-btile-stripe {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 12px;
+  background: repeating-linear-gradient(45deg, var(--bt-primary) 0 10px, #fff 10px 20px);
+}
+.cv-candy-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 1.75rem;
+  border-radius: 9999px;
+  color: #fff;
+  font-weight: 800;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.6);
+  background: repeating-linear-gradient(45deg, var(--bt-primary) 0 12px, #fff 12px 24px);
+  background-size: 34px 34px;
+  box-shadow: inset 0 0 0 2px var(--bt-primary);
+}
+.cv-btile:hover .cv-candy-pill, .cv-btile:focus-visible .cv-candy-pill {
+  animation: cv-candy-shift 1.2s linear infinite;
+}
+@keyframes cv-candy-shift {
+  from { background-position: 0 0; }
+  to { background-position: 34px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-btile, .cv-btile:hover { transition: none; transform: none; }
+  .cv-btile:hover .cv-candy-pill, .cv-btile:focus-visible .cv-candy-pill { animation: none; }
+}
+
+/* Demo widget: phone presentation */
+.demo-root {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--demo-offset, 65px));
+  overflow: hidden;
+}
+.demo-phone {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.demo-phone-screen {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--brand-bg);
+  color: var(--brand-text);
+}
+.demo-phone-btn, .demo-phone-notch, .demo-phone-glare { display: none; }
+@media (min-width: 1024px) {
+  .demo-root {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 4rem;
+    padding: 24px 32px;
+    --ph: calc(100dvh - var(--demo-offset, 65px) - 48px);
+  }
+  .demo-phone {
+    flex: none;
+    height: min(var(--ph), 880px);
+    width: calc(min(var(--ph), 880px) * 0.46);
+    padding: 11px;
+    border-radius: 46px;
+    background: linear-gradient(145deg, #34343a, #0a0a0b 60%);
+    box-shadow: 0 28px 60px rgba(0, 0, 0, 0.45), 0 0 0 1px #000, inset 0 0 0 2px #4a4a50;
+  }
+  .demo-phone-screen { border-radius: 35px; }
+  .demo-phone-btn {
+    display: block;
+    position: absolute;
+    width: 4px;
+    border-radius: 2px;
+    background: #2a2a2f;
+  }
+  .demo-phone-notch {
+    display: block;
+    position: absolute;
+    z-index: 5;
+    top: 7px;
+    left: 50%;
+    width: 28%;
+    height: 18px;
+    transform: translateX(-50%);
+    border-radius: 9999px;
+    background: #050505;
+  }
+  .demo-phone-glare {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    background: linear-gradient(115deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 28%);
+  }
 }

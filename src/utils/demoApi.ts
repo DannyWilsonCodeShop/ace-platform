@@ -52,7 +52,27 @@ export interface DemoCover {
     terms: string[];
   };
 }
+export interface DemoBrandColors {
+  background: string;
+  surface: string;
+  text: string;
+  muted: string;
+  primary: string;
+  primaryText: string;
+  accent: string;
+  gold: string;
+}
+export interface DemoBrand {
+  wordmark: string;
+  tagline: string;
+  subTagline?: string;
+  howItWorks: string;
+  colors: DemoBrandColors;
+  font: 'script' | 'default';
+  stripes: boolean;
+}
 export interface Demo {
+  brand?: DemoBrand;
   demoId?: string;
   title: string;
   preparedFor: string;

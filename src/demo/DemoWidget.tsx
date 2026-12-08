@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import type { Demo, DemoTheme } from '../utils/demoApi';
+import type { Demo, DemoBrandColors, DemoTheme } from '../utils/demoApi';
 import { initialState, reduce, type Event, type State } from './demoMachine';
 import { clipPathFor } from './slider';
 
@@ -24,7 +24,62 @@ function decodeImage(url: string): Promise<void> {
   });
 }
 
-function Swatch({ theme, onError }: { theme: DemoTheme; onError: () => void }) {
+const HEX = /^#[0-9A-Fa-f]{6}$/;
+
+/** Neutral defaults used only when a brand color is missing or invalid. */
+const BRAND_FALLBACK: Record<keyof DemoBrandColors, string> = {
+  background: '#FFFFFF',
+  surface: '#FFFFFF',
+  text: '#1A1A1A',
+  muted: '#555555',
+  primary: '#7B2FF7',
+  primaryText: '#FFFFFF',
+  accent: '#00B4D8',
+  gold: '#E0B040',
+};
+
+/** ACE styling used when the demo has no brand. */
+const ACE_COLORS: DemoBrandColors = {
+  background: '#0F0F0F',
+  surface: '#1E1E1E',
+  text: '#FFFFFF',
+  muted: '#9CA3AF',
+  primary: '#7B2FF7',
+  primaryText: '#FFFFFF',
+  accent: '#00B4D8',
+  gold: '#E0B040',
+};
+
+const CSS_VAR: Record<keyof DemoBrandColors, string> = {
+  background: '--brand-bg',
+  surface: '--brand-surface',
+  text: '--brand-text',
+  muted: '--brand-muted',
+  primary: '--brand-primary',
+  primaryText: '--brand-primary-text',
+  accent: '--brand-accent',
+  gold: '--brand-gold',
+};
+
+/** Builds CSS custom properties from brand colors, ignoring any value that is not #RRGGBB. */
+export function brandVars(colors: Partial<DemoBrandColors> | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  (Object.keys(CSS_VAR) as (keyof DemoBrandColors)[]).forEach((k) => {
+    const v = colors?.[k];
+    out[CSS_VAR[k]] = typeof v === 'string' && HEX.test(v) ? v : BRAND_FALLBACK[k];
+  });
+  return out;
+}
+
+function Sparkle({ className, size = 20 }: { className?: string; size?: number }) {
+  return (
+    <svg aria-hidden="true" className={className} width={size} height={size} viewBox="0 0 24 24" fill="var(--brand-gold)">
+      <path d="M12 0c.8 6.2 5.8 11.2 12 12-6.2.8-11.2 5.8-12 12-.8-6.2-5.8-11.2-12-12C6.2 11.2 11.2 6.2 12 0z" />
+    </svg>
+  );
+}
+
+function Swatch({ theme, onError, sizeClass = 'h-16 w-16' }: { theme: DemoTheme; onError: () => void; sizeClass?: string }) {
   const [swatchFailed, setSwatchFailed] = useState(false);
   const swatchUrl = theme.swatch?.url;
   useEffect(() => { setSwatchFailed(false); }, [swatchUrl]);
@@ -33,14 +88,14 @@ function Swatch({ theme, onError }: { theme: DemoTheme; onError: () => void }) {
       <img
         src={swatchUrl}
         alt={theme.swatch?.alt ?? theme.alt}
-        className="h-16 w-16 rounded-lg object-cover"
+        className={`${sizeClass} shrink-0 rounded-xl object-cover`}
         onError={() => { setSwatchFailed(true); onError(); }}
       />
     );
   }
   // Fallback: zoomed close-up so the tree outline is not visible.
   return (
-    <span className="block h-16 w-16 overflow-hidden rounded-lg">
+    <span className={`block ${sizeClass} shrink-0 overflow-hidden rounded-xl`}>
       <img
         src={theme.url}
         alt={theme.alt}
@@ -52,15 +107,43 @@ function Swatch({ theme, onError }: { theme: DemoTheme; onError: () => void }) {
   );
 }
 
+/** Decorative status bar: time, signal, wifi, battery. */
+function StatusBar() {
+  return (
+    <div
+      aria-hidden="true"
+      className="hidden h-7 shrink-0 items-center justify-between px-5 pt-1 text-[11px] font-semibold lg:flex"
+      style={{ background: 'var(--brand-accent)', color: 'var(--brand-primary-text)' }}
+    >
+      <span>9:41</span>
+      <span className="flex items-center gap-1">
+        <svg width="16" height="10" viewBox="0 0 16 10" fill="currentColor">
+          <rect x="0" y="7" width="3" height="3" rx="0.6" /><rect x="4.3" y="5" width="3" height="5" rx="0.6" />
+          <rect x="8.6" y="2.5" width="3" height="7.5" rx="0.6" /><rect x="13" y="0" width="3" height="10" rx="0.6" />
+        </svg>
+        <svg width="14" height="10" viewBox="0 0 14 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+          <path d="M1 3.5a8.5 8.5 0 0 1 12 0" /><path d="M3.3 6a5.2 5.2 0 0 1 7.4 0" />
+          <circle cx="7" cy="8.4" r="0.9" fill="currentColor" stroke="none" />
+        </svg>
+        <svg width="24" height="11" viewBox="0 0 24 11" fill="none">
+          <rect x="0.5" y="0.5" width="20" height="10" rx="3" stroke="currentColor" opacity="0.6" />
+          <rect x="2" y="2" width="15" height="7" rx="1.8" fill="currentColor" />
+          <rect x="21.5" y="3.5" width="2" height="4" rx="1" fill="currentColor" opacity="0.6" />
+        </svg>
+      </span>
+    </div>
+  );
+}
+
 interface DemoWidgetProps {
   demo: Demo;
   onBack: () => void;
   onRefresh?: () => Promise<Demo | null>;
-  /** Pixels of page chrome above the widget (header, page padding, notes). Caps the stage height on large screens. */
+  /** Pixels of page chrome above the widget (header and any notes). The widget fills the rest of the viewport. */
   topOffset?: number;
 }
 
-export function DemoWidget({ demo, onBack, onRefresh, topOffset = 72 }: DemoWidgetProps) {
+export function DemoWidget({ demo, onBack, onRefresh, topOffset = 65 }: DemoWidgetProps) {
   const [data, setData] = useState<Demo>(demo);
   const [reduced] = useState<boolean>(prefersReducedMotion);
   const [slow, setSlow] = useState(false);
@@ -116,109 +199,192 @@ export function DemoWidget({ demo, onBack, onRefresh, topOffset = 72 }: DemoWidg
     return () => { cancelled = true; window.clearTimeout(slowTimer); };
   }, [state.phase, state.themeId, themeUrl, attempt, handleImageError]);
 
+  const brand = data.brand;
+  const b = !!brand;
   const transforming = state.phase === 'transforming';
   const revealed = state.phase === 'revealed' && theme;
-  const label = revealed && theme ? theme.name : 'Before';
+  const chip = 'brand-chip rounded-full px-3 py-1 text-xs font-semibold';
+  const btnClass = b ? 'brand-btn' : 'btn-pill';
+  const wordmark = brand?.wordmark ?? data.title;
+  const wordmarkFont = brand ? (brand.font === 'script' ? 'brand-script' : 'brand-serif') : 'font-bold';
+  const rootStyle: Record<string, string> = { '--demo-offset': `${topOffset}px` };
+  Object.assign(rootStyle, brandVars(brand ? brand.colors : ACE_COLORS));
+  if (brand) Object.assign(rootStyle, { backgroundColor: 'var(--brand-bg)' });
+  rootStyle.color = 'var(--brand-text)';
 
-  return (
-    <section
-      className="w-full max-w-full overflow-x-hidden px-4 py-4 md:px-8"
-      aria-label="Demo"
-      style={{ ['--demo-offset' as string]: `${topOffset}px` }}
-    >
-      <div className="mx-auto flex w-full max-w-lg flex-col lg:grid lg:max-w-4xl lg:grid-cols-[auto_22rem] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:justify-center lg:gap-x-8">
-        <p className="order-1 mb-3 text-center text-sm text-gray-300 lg:col-start-2 lg:row-start-1 lg:mb-4 lg:text-left">
-          {state.phase === 'before' ? 'Choose a designer theme' : 'Example transformation'}
-        </p>
-
-        <div
-          className="relative order-2 mx-auto w-[min(100%,calc(60dvh*0.8))] overflow-hidden rounded-xl bg-[#1e1e1e] lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:mx-0 lg:w-auto lg:[height:calc(100dvh-var(--demo-offset)-2rem)]"
-          style={{ aspectRatio: '4 / 5' }}
-        >
+  const stageContent = (
+    <>
+      <img
+        src={data.before.url}
+        alt={data.before.alt}
+        className="absolute inset-0 h-full w-full object-cover"
+        onError={handleImageError}
+      />
+      {revealed && theme && (
+        <>
           <img
-            src={data.before.url}
-            alt={data.before.alt}
-            className="absolute inset-0 h-full w-full object-cover"
+            key={theme.id}
+            src={theme.url}
+            alt={theme.alt}
+            className={`absolute inset-0 h-full w-full object-cover ${reduced ? '' : 'demo-reveal'}`}
+            style={{ clipPath: clipPathFor(state.slider) }}
             onError={handleImageError}
           />
-          {revealed && theme && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 w-0.5 bg-white/90"
+            style={{ left: `${state.slider}%` }}
+          />
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={state.slider}
+            aria-label="Compare before and after"
+            onChange={(e) => dispatch({ type: 'slide', value: Number(e.target.value) })}
+            className="absolute bottom-1 left-2 right-2 h-11 w-[calc(100%-1rem)] cursor-ew-resize"
+            style={{ accentColor: 'var(--brand-primary)' }}
+          />
+          <span className={`absolute left-2 top-2 ${chip}`}>{theme.name}</span>
+          <span className={`absolute right-2 top-2 ${chip}`}>Before</span>
+        </>
+      )}
+      {!revealed && (
+        <span className={`absolute left-2 top-2 ${chip}`}>
+          {transforming && theme ? theme.name : 'Before'}
+        </span>
+      )}
+      {state.phase === 'before' && (
+        <span className={`absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap ${chip}`}>
+          Choose a designer theme
+        </span>
+      )}
+      {transforming && !reduced && (
+        <div
+          role="status"
+          className="demo-shimmer absolute inset-0 flex flex-col items-center justify-center gap-3 text-center backdrop-blur-sm"
+          style={{ background: 'color-mix(in srgb, var(--brand-bg) 78%, transparent)', color: 'var(--brand-text)' }}
+        >
+          <span className="demo-sparkle"><Sparkle size={40} /></span>
+          <p className={`text-lg ${b ? 'brand-serif' : 'font-semibold'}`}>Designing your tree…</p>
+          {slow && (
             <>
-              <img
-                key={theme.id}
-                src={theme.url}
-                alt={theme.alt}
-                className={`absolute inset-0 h-full w-full object-cover ${reduced ? '' : 'demo-reveal'}`}
-                style={{ clipPath: clipPathFor(state.slider) }}
-                onError={handleImageError}
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 w-0.5 bg-white/90"
-                style={{ left: `${state.slider}%` }}
-              />
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={1}
-                value={state.slider}
-                aria-label="Compare before and after"
-                onChange={(e) => dispatch({ type: 'slide', value: Number(e.target.value) })}
-                className="absolute bottom-2 left-2 right-2 h-11 w-[calc(100%-1rem)] cursor-ew-resize accent-[#7b2ff7]"
-              />
-              <span className="absolute left-2 top-2 rounded-full bg-black/60 px-3 py-1 text-xs text-white">{theme.name}</span>
-              <span className="absolute right-2 top-2 rounded-full bg-black/60 px-3 py-1 text-xs text-white">Before</span>
+              <p className="text-sm">Taking longer than usual.</p>
+              <button type="button" className={btnClass} onClick={() => setAttempt((n) => n + 1)}>Retry</button>
             </>
           )}
-          {!revealed && (
-            <span className="absolute left-2 top-2 rounded-full bg-black/60 px-3 py-1 text-xs text-white">
-              {transforming && theme ? theme.name : label}
-            </span>
-          )}
-          {transforming && !reduced && (
+        </div>
+      )}
+    </>
+  );
+
+  return (
+    <section className="demo-root w-full max-w-full" aria-label="Demo" style={rootStyle}>
+      {/* Narrow screens: slim top bar */}
+      <div className="flex h-12 shrink-0 items-center justify-between gap-2 px-3 lg:hidden">
+        <button type="button" className={`${btnClass} !min-h-[44px] !px-4 text-sm`} onClick={onBack}>
+          ← Back to proposal
+        </button>
+        <span className={`${wordmarkFont} truncate text-lg`} style={{ color: 'var(--brand-primary)' }}>{wordmark}</span>
+      </div>
+
+      {/* Phone (framed on wide screens, full width on narrow) */}
+      <div className="demo-phone">
+        <span aria-hidden="true" className="demo-phone-btn" style={{ left: -3, top: '17%', height: '5%' }} />
+        <span aria-hidden="true" className="demo-phone-btn" style={{ left: -3, top: '25%', height: '9%' }} />
+        <span aria-hidden="true" className="demo-phone-btn" style={{ right: -3, top: '29%', height: '14%' }} />
+        <div className="demo-phone-screen">
+          <span aria-hidden="true" className="demo-phone-notch" />
+          <StatusBar />
+          <div
+            className="flex h-10 shrink-0 items-center justify-center gap-1 text-xl leading-none"
+            style={{ background: 'var(--brand-accent)', color: 'var(--brand-primary-text)' }}
+          >
+            <span className={wordmarkFont}>{wordmark}</span>
+            {b && <Sparkle size={14} />}
+          </div>
+
+          {/* Stage: fills the remaining height, 4:5 at the largest size that fits */}
+          <div className="flex min-h-0 flex-1 items-center justify-center p-2" style={{ containerType: 'size' }}>
             <div
-              role="status"
-              className="demo-shimmer absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/50 text-center backdrop-blur-sm"
+              className="relative overflow-hidden rounded-2xl bg-black/10"
+              style={{ width: 'min(100cqw, 80cqh)', aspectRatio: '4 / 5', boxShadow: '0 6px 18px rgba(0,0,0,0.22)' }}
+              data-testid="demo-stage"
             >
-              <span aria-hidden="true" className="demo-sparkle text-3xl">✨</span>
-              <p className="font-semibold">Designing your tree…</p>
-              {slow && (
-                <>
-                  <p className="text-sm text-gray-200">Taking longer than usual.</p>
-                  <button type="button" className="btn-pill" onClick={() => setAttempt((n) => n + 1)}>Retry</button>
-                </>
-              )}
+              {stageContent}
             </div>
+          </div>
+
+          {failed && (
+            <p role="alert" className="shrink-0 px-3 text-center text-xs font-semibold" style={{ color: 'var(--brand-primary)' }}>
+              Refresh to reload the images.
+            </p>
           )}
-        </div>
 
-        {failed && (
-          <p role="alert" className="order-2 mt-3 text-center lg:col-start-2 text-sm text-ace-magenta">Refresh to reload the images.</p>
-        )}
+          <div className="flex shrink-0 items-baseline justify-between gap-2 px-4 pb-1 text-[11px]" style={{ color: 'var(--brand-muted)' }}>
+            <span className="font-bold" style={{ color: 'var(--brand-text)' }}>Choose your style</span>
+            <span>Example transformation</span>
+          </div>
+          <div
+            className="flex shrink-0 snap-x snap-mandatory gap-2 overflow-x-auto px-3 pb-2 pt-1"
+            style={{ scrollbarWidth: 'none' }}
+            data-testid="demo-swatches"
+          >
+            {data.themes.map((t) => {
+              const selected = state.themeId === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={transforming}
+                  onClick={() => dispatch({ type: 'select', themeId: t.id })}
+                  className="brand-tile relative flex min-h-[44px] w-[84px] shrink-0 snap-start flex-col items-center gap-1 rounded-2xl p-1.5 text-[11px] font-semibold leading-tight"
+                >
+                  <Swatch theme={t} onError={handleImageError} sizeClass="h-[60px] w-[60px]" />
+                  <span className="line-clamp-2 h-[26px] text-center">{t.name}</span>
+                  {selected && (
+                    <svg aria-hidden="true" className="absolute right-1 top-1 rounded-full" width="20" height="20" viewBox="0 0 20 20" style={{ background: 'var(--brand-accent)' }}>
+                      <path d="M5 10.5l3.2 3.2L15 6.8" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  )}
+                </button>
+              );
+            })}
+          </div>
 
-        <div className="order-4 -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-5 md:overflow-visible md:px-0 lg:col-start-2 lg:row-start-2 lg:mt-0 lg:grid-cols-2">
-          {data.themes.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              aria-pressed={state.themeId === t.id}
-              disabled={transforming}
-              onClick={() => dispatch({ type: 'select', themeId: t.id })}
-              className={`flex min-h-[44px] min-w-[104px] shrink-0 flex-col items-center gap-1 rounded-xl border-2 p-1.5 text-xs md:min-w-0 ${
-                state.themeId === t.id ? 'border-ace-purple bg-white/10' : 'border-transparent bg-[#1e1e1e]'
-              } disabled:opacity-60`}
-            >
-              <Swatch theme={t} onError={handleImageError} />
-              <span>{t.name}</span>
+          <div className="shrink-0 px-3 pb-2">
+            <button type="button" className={`${btnClass} w-full`} disabled={transforming} onClick={() => dispatch({ type: 'reset' })}>
+              Start over
             </button>
-          ))}
+          </div>
+          <span aria-hidden="true" className="mx-auto mb-1.5 hidden h-1 w-24 shrink-0 rounded-full lg:block" style={{ background: 'var(--brand-text)', opacity: 0.35 }} />
+          <span aria-hidden="true" className="demo-phone-glare" />
         </div>
+      </div>
 
-        <div className="order-3 mt-4 flex flex-wrap justify-center gap-3 lg:col-start-2 lg:row-start-3 lg:justify-start">
-          <button type="button" className="btn-pill" disabled={transforming} onClick={() => dispatch({ type: 'reset' })}>
-            Start over
-          </button>
-          <button type="button" className="btn-pill" onClick={onBack}>Back to proposal</button>
+      {/* Wide screens: information beside the phone */}
+      <div className="hidden w-[340px] shrink-0 flex-col gap-3 lg:flex" data-testid="demo-side">
+        <h2 className={`${wordmarkFont} text-4xl leading-tight`} style={{ color: 'var(--brand-primary)' }}>
+          {wordmark}
+          {b && <Sparkle className="-mt-4 ml-1 inline-block align-top" size={24} />}
+        </h2>
+        {brand && <p className="brand-serif text-xl leading-snug">{brand.tagline}</p>}
+        {brand?.subTagline && <p className="brand-serif text-base leading-snug" style={{ color: 'var(--brand-muted)' }}>{brand.subTagline}</p>}
+        {brand?.stripes && (
+          <div
+            aria-hidden="true"
+            className="h-2 w-full rounded-full"
+            style={{ background: 'repeating-linear-gradient(45deg, var(--brand-primary) 0 8px, var(--brand-surface) 8px 16px)' }}
+          />
+        )}
+        {brand && <p className="brand-serif text-sm leading-snug">{brand.howItWorks}</p>}
+        <p className="text-sm font-semibold" style={{ color: 'var(--brand-muted)' }}>
+          Example transformation. Try each style on the phone.
+        </p>
+        <div>
+          <button type="button" className={btnClass} onClick={onBack}>Back to proposal</button>
         </div>
       </div>
     </section>

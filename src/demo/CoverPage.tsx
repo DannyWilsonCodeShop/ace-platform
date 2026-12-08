@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Check, Lock } from 'lucide-react';
-import type { Demo, DemoCoverTier } from '../utils/demoApi';
+import type { Demo, DemoBrand, DemoCoverTier } from '../utils/demoApi';
 
 interface CoverPageProps {
   demo: Demo;
@@ -32,6 +32,24 @@ function Reveal({ children, className = '', as: Tag = 'div' }: { children: React
       {children}
     </Tag>
   );
+}
+
+const HEX = /^#[0-9A-Fa-f]{6}$/;
+
+/** CSS custom properties for the branded tile, or null when brand is missing or any color is not #RRGGBB. */
+function tileBrandVars(brand: DemoBrand | undefined): CSSProperties | null {
+  if (!brand || !brand.colors || typeof brand.wordmark !== 'string' || !brand.wordmark) return null;
+  const c = brand.colors;
+  const pick = [c.background, c.text, c.muted, c.primary, c.accent, c.gold];
+  if (!pick.every((v) => typeof v === 'string' && HEX.test(v))) return null;
+  return {
+    '--bt-bg': c.background,
+    '--bt-text': c.text,
+    '--bt-muted': c.muted,
+    '--bt-primary': c.primary,
+    '--bt-accent': c.accent,
+    '--bt-gold': c.gold,
+  } as CSSProperties;
 }
 
 function Eyebrow({ children }: { children: ReactNode }) {
@@ -89,6 +107,7 @@ export function CoverPage({ demo, onOpenDemo }: CoverPageProps) {
     );
   }
 
+  const brandVars = tileBrandVars(demo.brand);
   const inv = cover.investment;
   const mailto = `mailto:${demo.contact.email}?subject=${encodeURIComponent(inv.cta.subject)}`;
 
@@ -137,15 +156,43 @@ export function CoverPage({ demo, onOpenDemo }: CoverPageProps) {
 
       {/* 3. Demo tile */}
       <Reveal className="mt-12">
-        <button type="button" className="cv-tile hover:opacity-95" onClick={onOpenDemo}>
-          <span className="text-xs uppercase tracking-[0.2em] text-ace-cyan">{cover.tile.label}</span>
-          <span className="block text-2xl md:text-3xl font-extrabold mt-2 tracking-tight">{cover.tile.title}</span>
-          <span className="block text-gray-300 mt-2 max-w-[640px] leading-relaxed">{cover.tile.description}</span>
-          <span className="flex flex-wrap items-center justify-between gap-4 mt-6">
-            <ColorDots />
-            <span className="btn-pill">Open the demo</span>
-          </span>
-        </button>
+        {brandVars && demo.brand ? (
+          <button type="button" className="cv-btile" style={brandVars} onClick={onOpenDemo}>
+            <span className="cv-btile-stripe" aria-hidden="true" />
+            <span className="flex items-center gap-2">
+              <span className="brand-script text-3xl sm:text-4xl break-words" style={{ color: 'var(--bt-primary)' }}>
+                {demo.brand.wordmark}
+              </span>
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+                <path d="M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z" fill="var(--bt-gold)" />
+              </svg>
+            </span>
+            {demo.brand.subTagline && (
+              <span className="block mt-1 text-sm" style={{ color: 'var(--bt-muted)' }}>{demo.brand.subTagline}</span>
+            )}
+            <span className="block text-xs uppercase tracking-[0.2em] mt-5" style={{ color: 'var(--bt-muted)' }}>{cover.tile.label}</span>
+            <span className="block text-2xl md:text-3xl font-extrabold mt-1 tracking-tight">{cover.tile.title}</span>
+            <span className="block mt-2 max-w-[640px] leading-relaxed" style={{ color: 'var(--bt-muted)' }}>{cover.tile.description}</span>
+            <span className="flex flex-wrap items-center justify-between gap-4 mt-6">
+              <span className="flex gap-2" aria-hidden="true">
+                <span className="w-3 h-3 rounded-full" style={{ background: 'var(--bt-primary)' }} />
+                <span className="w-3 h-3 rounded-full" style={{ background: 'var(--bt-accent)' }} />
+                <span className="w-3 h-3 rounded-full" style={{ background: 'var(--bt-gold)' }} />
+              </span>
+              <span className="cv-candy-pill">Open the demo</span>
+            </span>
+          </button>
+        ) : (
+          <button type="button" className="cv-tile hover:opacity-95" onClick={onOpenDemo}>
+            <span className="text-xs uppercase tracking-[0.2em] text-ace-cyan">{cover.tile.label}</span>
+            <span className="block text-2xl md:text-3xl font-extrabold mt-2 tracking-tight">{cover.tile.title}</span>
+            <span className="block text-gray-300 mt-2 max-w-[640px] leading-relaxed">{cover.tile.description}</span>
+            <span className="flex flex-wrap items-center justify-between gap-4 mt-6">
+              <ColorDots />
+              <span className="btn-pill">Open the demo</span>
+            </span>
+          </button>
+        )}
         <p className="mt-4 text-sm text-gray-400 max-w-[760px] leading-relaxed">{cover.note}</p>
       </Reveal>
 
