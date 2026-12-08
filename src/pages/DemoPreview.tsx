@@ -35,7 +35,7 @@ export default function DemoPreview() {
       {error && <p className="text-ace-muted">{error}</p>}
       {!error && !demo && <div className="animate-pulse text-ace-muted">Loading...</div>}
       {demo && (isView ? (
-        <DemoWidget demo={demo} onBack={() => navigate(`/demos/${demoId}`)} onRefresh={refresh} />
+        <DemoWidget demo={demo} onBack={() => navigate(`/demos/${demoId}`)} onRefresh={refresh} topOffset={116} />
       ) : (
         <CoverPage demo={demo} onOpenDemo={() => navigate(`/demos/${demoId}/view`)} />
       ))}

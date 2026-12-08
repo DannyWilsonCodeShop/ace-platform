@@ -56,9 +56,11 @@ interface DemoWidgetProps {
   demo: Demo;
   onBack: () => void;
   onRefresh?: () => Promise<Demo | null>;
+  /** Pixels of page chrome above the widget (header, page padding, notes). Caps the stage height on large screens. */
+  topOffset?: number;
 }
 
-export function DemoWidget({ demo, onBack, onRefresh }: DemoWidgetProps) {
+export function DemoWidget({ demo, onBack, onRefresh, topOffset = 72 }: DemoWidgetProps) {
   const [data, setData] = useState<Demo>(demo);
   const [reduced] = useState<boolean>(prefersReducedMotion);
   const [slow, setSlow] = useState(false);
@@ -119,13 +121,20 @@ export function DemoWidget({ demo, onBack, onRefresh }: DemoWidgetProps) {
   const label = revealed && theme ? theme.name : 'Before';
 
   return (
-    <section className="w-full max-w-full overflow-x-hidden px-4 py-6 md:px-8" aria-label="Demo">
-      <div className="mx-auto w-full max-w-lg">
-        <p className="mb-3 text-center text-sm text-gray-300">
+    <section
+      className="w-full max-w-full overflow-x-hidden px-4 py-4 md:px-8"
+      aria-label="Demo"
+      style={{ ['--demo-offset' as string]: `${topOffset}px` }}
+    >
+      <div className="mx-auto flex w-full max-w-lg flex-col lg:grid lg:max-w-4xl lg:grid-cols-[auto_22rem] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:justify-center lg:gap-x-8">
+        <p className="order-1 mb-3 text-center text-sm text-gray-300 lg:col-start-2 lg:row-start-1 lg:mb-4 lg:text-left">
           {state.phase === 'before' ? 'Choose a designer theme' : 'Example transformation'}
         </p>
 
-        <div className="relative w-full overflow-hidden rounded-xl bg-[#1e1e1e]" style={{ aspectRatio: '4 / 5' }}>
+        <div
+          className="relative order-2 mx-auto w-[min(100%,calc(60dvh*0.8))] overflow-hidden rounded-xl bg-[#1e1e1e] lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:mx-0 lg:w-auto lg:[height:calc(100dvh-var(--demo-offset)-2rem)]"
+          style={{ aspectRatio: '4 / 5' }}
+        >
           <img
             src={data.before.url}
             alt={data.before.alt}
@@ -184,10 +193,10 @@ export function DemoWidget({ demo, onBack, onRefresh }: DemoWidgetProps) {
         </div>
 
         {failed && (
-          <p role="alert" className="mt-3 text-center text-sm text-ace-magenta">Refresh to reload the images.</p>
+          <p role="alert" className="order-2 mt-3 text-center lg:col-start-2 text-sm text-ace-magenta">Refresh to reload the images.</p>
         )}
 
-        <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-5 md:overflow-visible md:px-0">
+        <div className="order-4 -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-5 md:overflow-visible md:px-0 lg:col-start-2 lg:row-start-2 lg:mt-0 lg:grid-cols-2">
           {data.themes.map((t) => (
             <button
               key={t.id}
@@ -205,7 +214,7 @@ export function DemoWidget({ demo, onBack, onRefresh }: DemoWidgetProps) {
           ))}
         </div>
 
-        <div className="mt-4 flex flex-wrap justify-center gap-3">
+        <div className="order-3 mt-4 flex flex-wrap justify-center gap-3 lg:col-start-2 lg:row-start-3 lg:justify-start">
           <button type="button" className="btn-pill" disabled={transforming} onClick={() => dispatch({ type: 'reset' })}>
             Start over
           </button>
