@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { CalendarDays, Check, Lock } from 'lucide-react';
+import { CalendarDays, Check, Lock, ShieldCheck } from 'lucide-react';
 import type { Demo, DemoBrand, DemoCoverTier } from '../utils/demoApi';
 
 interface CoverPageProps {
@@ -253,13 +253,78 @@ export function CoverPage({ demo, onOpenDemo }: CoverPageProps) {
           </Reveal>
         ))}
 
+        {/* 6a. What you own */}
+        {inv.ownership && inv.ownership.items.length > 0 && (
+          <Reveal as="section" className="mt-14">
+            <h3 className="text-2xl md:text-3xl font-extrabold tracking-tight break-words" data-testid="cv-ownership">{inv.ownership.heading}</h3>
+            <p className="mt-2 text-gray-300 max-w-[720px] leading-relaxed">{inv.ownership.intro}</p>
+            <ul className="mt-6 grid gap-4 grid-cols-1 md:grid-cols-2 list-none p-0">
+              {inv.ownership.items.map((it, i) => (
+                <li key={i} className="flex gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4 min-w-0">
+                  <ShieldCheck size={22} className="text-ace-cyan shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="font-bold break-words">{it.title}</p>
+                    <p className="text-sm text-gray-300 mt-1 leading-relaxed break-words">{it.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Reveal>
+        )}
+
         {/* 7. Ongoing */}
         <Reveal className="mt-12">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-4">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-4" data-testid="cv-ongoing">
             <p className="font-bold">{inv.ongoing.title || 'Ongoing'}</p>
             <p className="text-sm text-gray-300 mt-1 leading-relaxed">{inv.ongoing.text}</p>
+            {inv.ongoing.points && inv.ongoing.points.length > 0 && (
+              <ul className="mt-3 space-y-2 list-none p-0">
+                {inv.ongoing.points.map((p, i) => (
+                  <li key={i} className="flex gap-2.5 text-sm text-gray-200 leading-snug">
+                    <Check size={16} className="text-ace-cyan shrink-0 mt-0.5" aria-hidden="true" />
+                    <span className="min-w-0 break-words">{p}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </Reveal>
+
+        {/* 7a. Costs not included */}
+        {inv.costs && inv.costs.rows.length > 0 && (
+          <Reveal as="section" className="mt-12">
+            <h3 className="text-2xl md:text-3xl font-extrabold tracking-tight break-words" data-testid="cv-costs">{inv.costs.heading}</h3>
+            <p className="mt-2 text-gray-300 max-w-[720px] leading-relaxed">{inv.costs.intro}</p>
+            <table className="hidden md:table w-full mt-6 text-left text-sm border-collapse" data-testid="cv-costs-table">
+              <thead>
+                <tr className="text-xs uppercase tracking-wider text-gray-400">
+                  <th className="py-3 pr-4 font-bold border-b border-white/10">Cost</th>
+                  <th className="py-3 pr-4 font-bold border-b border-white/10">Rough estimate</th>
+                  <th className="py-3 font-bold border-b border-white/10">Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {inv.costs.rows.map((r, i) => (
+                  <tr key={i} className="align-top">
+                    <td className="py-3 pr-4 font-bold border-b border-white/5">{r.item}</td>
+                    <td className="py-3 pr-4 text-gray-200 border-b border-white/5">{r.estimate}</td>
+                    <td className="py-3 text-gray-300 border-b border-white/5">{r.note}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="md:hidden mt-6 grid gap-3" data-testid="cv-costs-cards">
+              {inv.costs.rows.map((r, i) => (
+                <div key={i} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                  <p className="font-bold break-words">{r.item}</p>
+                  <p className="text-sm text-gray-200 mt-1 break-words">{r.estimate}</p>
+                  {r.note && <p className="text-sm text-gray-400 mt-1 break-words">{r.note}</p>}
+                </div>
+              ))}
+            </div>
+            <p className="mt-5 text-xs text-gray-400 leading-relaxed max-w-[760px]">{inv.costs.note}</p>
+          </Reveal>
+        )}
 
         {/* 8. Why */}
         <Reveal className="mt-14">

@@ -39,6 +39,9 @@ export interface DemoCoverValue {
   steps: DemoCoverStep[];
 }
 export interface DemoCoverPoint { title: string; text: string }
+export interface DemoCoverOwnership { heading: string; intro: string; items: DemoCoverPoint[] }
+export interface DemoCoverCostRow { item: string; estimate: string; note?: string }
+export interface DemoCoverCosts { heading: string; intro: string; rows: DemoCoverCostRow[]; note: string }
 export interface DemoCoverTimelineStep { when: string; what: string; due: string }
 export interface DemoCoverDuration { name: string; duration: string; payments: string }
 export interface DemoCoverTimeline {
@@ -64,7 +67,9 @@ export interface DemoCover {
     lead: string;
     freeDemo: { label: string; price: string; text: string };
     groups: DemoCoverGroup[];
-    ongoing: { title?: string; text: string };
+    ongoing: { title?: string; text: string; points?: string[] };
+    ownership?: DemoCoverOwnership;
+    costs?: DemoCoverCosts;
     why: { heading: string; text: string; points: DemoCoverPoint[] };
     nextStep: { title?: string; text: string };
     cta: { label: string; subject: string };
