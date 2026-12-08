@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { signinRedirectUrl, shouldRedirectToWebsite, WEBSITE_HOME } from './redirect';
+import { signinRedirectUrl, shouldRedirectToWebsite, WEBSITE_HOME, REDIRECT_TO_SITE_SIGNIN } from './redirect';
+
+describe('REDIRECT_TO_SITE_SIGNIN', () => {
+  it('is enabled', () => {
+    expect(REDIRECT_TO_SITE_SIGNIN).toBe(true);
+  });
+});
 
 describe('signinRedirectUrl', () => {
   it('encodes the current address', () => {

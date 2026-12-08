@@ -7,12 +7,16 @@ export function signinRedirectUrl(currentHref: string): string {
   return `${WEBSITE_HOME}?signin=1&next=${encodeURIComponent(currentHref)}`;
 }
 
+/** Master switch: signed-out portal visits go to the website sign-in modal. */
+export const REDIRECT_TO_SITE_SIGNIN = true;
+
 /** Decide whether a signed-out visitor should be sent to the website's sign-in modal. */
 export function shouldRedirectToWebsite(opts: {
   hostname: string;
   cookiesOk: boolean;
   search: string;
 }): boolean {
+  if (!REDIRECT_TO_SITE_SIGNIN) return false;
   if (!shouldUseSharedCookies(opts.hostname)) return false;
   if (!opts.cookiesOk) return false;
   if (new URLSearchParams(opts.search).get('local') === '1') return false;
