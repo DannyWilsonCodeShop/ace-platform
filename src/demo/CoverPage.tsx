@@ -112,7 +112,7 @@ export function CoverPage({ demo, onOpenDemo }: CoverPageProps) {
   const mailto = `mailto:${demo.contact.email}?subject=${encodeURIComponent(inv.cta.subject)}`;
 
   return (
-    <div className="max-w-[1100px] mx-auto px-5 sm:px-8 pt-6 pb-16 overflow-x-hidden">
+    <div className="max-w-[1100px] mx-auto px-5 sm:px-8 pt-4 md:pt-5 pb-16 overflow-x-hidden">
       {/* 1. Brand bar */}
       <header className="flex flex-wrap items-center justify-between gap-4">
         <span className="inline-flex items-center gap-2.5 font-extrabold text-lg tracking-tight min-w-0">
@@ -141,8 +141,8 @@ export function CoverPage({ demo, onOpenDemo }: CoverPageProps) {
       </div>
 
       {/* 2. Hero */}
-      <Reveal className="mt-10 md:mt-14">
-        <h1 className="text-[2.5rem] sm:text-6xl md:text-7xl font-extrabold leading-[1.02] tracking-tight break-words">
+      <Reveal className="cv-hero mt-8 md:mt-10">
+        <h1 className="cv-h1 text-[2.5rem] sm:text-6xl md:text-7xl font-extrabold leading-[1.02] tracking-tight break-words">
           {cover.headline}
           {cover.headlineAccent && (
             <>
@@ -151,29 +151,33 @@ export function CoverPage({ demo, onOpenDemo }: CoverPageProps) {
             </>
           )}
         </h1>
-        <p className="mt-6 max-w-[640px] text-lg md:text-xl text-gray-300 leading-relaxed">{cover.lede}</p>
+        <p className="cv-lede mt-5 max-w-[640px] text-lg md:text-xl text-gray-300 leading-relaxed">{cover.lede}</p>
       </Reveal>
 
       {/* 3. Demo tile */}
-      <Reveal className="mt-12">
+      <Reveal className="cv-tile-wrap mt-8">
         {brandVars && demo.brand ? (
           <button type="button" className="cv-btile" style={brandVars} onClick={onOpenDemo}>
             <span className="cv-btile-stripe" aria-hidden="true" />
-            <span className="cv-btile-head flex items-center gap-2">
-              <span className="cv-btile-word brand-script text-3xl sm:text-4xl break-words" style={{ color: 'var(--bt-primary)' }}>
-                {demo.brand.wordmark}
+            <span className="cv-btile-brand">
+              <span className="cv-btile-head flex items-center gap-2">
+                <span className="cv-btile-word brand-script text-3xl md:text-[2rem] break-words" style={{ color: 'var(--bt-primary)' }}>
+                  {demo.brand.wordmark}
+                </span>
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+                  <path d="M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z" fill="var(--bt-gold)" />
+                </svg>
               </span>
-              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
-                <path d="M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z" fill="var(--bt-gold)" />
-              </svg>
+              {demo.brand.subTagline && (
+                <span className="block mt-1 text-sm" style={{ color: 'var(--bt-muted)' }}>{demo.brand.subTagline}</span>
+              )}
             </span>
-            {demo.brand.subTagline && (
-              <span className="block mt-1 text-sm" style={{ color: 'var(--bt-muted)' }}>{demo.brand.subTagline}</span>
-            )}
-            <span className="block text-xs uppercase tracking-[0.2em] mt-5" style={{ color: 'var(--bt-muted)' }}>{cover.tile.label}</span>
-            <span className="block text-2xl md:text-3xl font-extrabold mt-1 tracking-tight">{cover.tile.title}</span>
-            <span className="block mt-2 max-w-[640px] leading-relaxed" style={{ color: 'var(--bt-muted)' }}>{cover.tile.description}</span>
-            <span className="flex flex-wrap items-center justify-between gap-4 mt-6">
+            <span className="cv-btile-body">
+              <span className="block text-xs uppercase tracking-[0.2em]" style={{ color: 'var(--bt-muted)' }}>{cover.tile.label}</span>
+              <span className="block text-2xl font-extrabold mt-1 tracking-tight">{cover.tile.title}</span>
+              <span className="block mt-1.5 max-w-[640px] leading-snug text-sm md:text-[0.95rem]" style={{ color: 'var(--bt-muted)' }}>{cover.tile.description}</span>
+            </span>
+            <span className="cv-btile-act">
               <span className="flex gap-2" aria-hidden="true">
                 <span className="w-3 h-3 rounded-full" style={{ background: 'var(--bt-primary)' }} />
                 <span className="w-3 h-3 rounded-full" style={{ background: 'var(--bt-accent)' }} />
