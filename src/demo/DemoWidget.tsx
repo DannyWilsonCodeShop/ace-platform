@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import type { Demo, DemoBrandColors, DemoScene, DemoSliderHandle, DemoTheme } from '../utils/demoApi';
 import { initialState, reduce, type Event, type State } from './demoMachine';
 import { clipPathFor } from './slider';
@@ -135,18 +135,58 @@ function StatusBar() {
   );
 }
 
-/** Decorative cartoon elf that rides the compare slider. Colors come from the brand CSS variables. */
-function Elf({ percent, dragging }: { percent: number; dragging: boolean }) {
+/** Rendered height of the slider handle (image or SVG), in px. */
+const HANDLE_PX = 42;
+
+/**
+ * Positions a decorative slider handle on the track. Renders the brand image when `imageUrl` is set
+ * (width follows the image aspect, clamp uses the rendered width) and otherwise the SVG children.
+ */
+function HandleFrame({ testid, percent, dragging, imageUrl, onImageError, children }: {
+  testid: string;
+  percent: number;
+  dragging: boolean;
+  imageUrl: string | null;
+  onImageError: () => void;
+  children: ReactNode;
+}) {
+  const [ratio, setRatio] = useState(1);
+  const width = imageUrl ? Math.round(HANDLE_PX * ratio) : HANDLE_PX;
+  const half = width / 2;
   return (
     <div
       aria-hidden="true"
-      data-testid="demo-elf"
+      data-testid={testid}
       className="pointer-events-none absolute z-10"
-      style={{ left: `clamp(26px, ${percent}%, calc(100% - 26px))`, bottom: 25, width: 52, height: 52, transform: 'translateX(-50%)' }}
+      style={{ left: `clamp(${half}px, ${percent}%, calc(100% - ${half}px))`, bottom: 25, width, height: HANDLE_PX, transform: 'translateX(-50%)' }}
     >
+      {imageUrl ? (
+        <img
+          src={imageUrl}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className={dragging ? 'demo-elf-bob' : undefined}
+          style={{ display: 'block', height: HANDLE_PX, width: 'auto', maxWidth: 'none', objectFit: 'contain', pointerEvents: 'none', transformOrigin: '50% 100%' }}
+          onLoad={(e) => {
+            const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+            if (w > 0 && h > 0) setRatio(w / h);
+          }}
+          onError={onImageError}
+        />
+      ) : children}
+    </div>
+  );
+}
+
+/** Decorative cartoon elf that rides the compare slider. Colors come from the brand CSS variables. */
+function Elf({ percent, dragging, imageUrl }: { percent: number; dragging: boolean; imageUrl?: string }) {
+  const [bad, setBad] = useState(false);
+  return (
+    <HandleFrame testid="demo-elf" percent={percent} dragging={dragging} imageUrl={imageUrl && !bad ? imageUrl : null} onImageError={() => setBad(true)}>
       <svg
-        width="52"
-        height="52"
+        width={HANDLE_PX}
+        height={HANDLE_PX}
         viewBox="0 0 44 44"
         className={dragging ? 'demo-elf-bob' : undefined}
         style={{ overflow: 'visible', display: 'block', transformOrigin: '50% 100%' }}
@@ -180,22 +220,18 @@ function Elf({ percent, dragging }: { percent: number; dragging: boolean }) {
         <rect x="12" y="10.5" width="20" height="4" rx="2" fill="#fff" />
         <circle cx="33.5" cy="2.5" r="2.8" fill="var(--brand-gold, #D9A441)" />
       </svg>
-    </div>
+    </HandleFrame>
   );
 }
 
 /** Decorative jack-o'-lantern that rides the compare slider. */
-function Pumpkin({ percent, dragging }: { percent: number; dragging: boolean }) {
+function Pumpkin({ percent, dragging, imageUrl }: { percent: number; dragging: boolean; imageUrl?: string }) {
+  const [bad, setBad] = useState(false);
   return (
-    <div
-      aria-hidden="true"
-      data-testid="demo-pumpkin"
-      className="pointer-events-none absolute z-10"
-      style={{ left: `clamp(26px, ${percent}%, calc(100% - 26px))`, bottom: 25, width: 52, height: 52, transform: 'translateX(-50%)' }}
-    >
+    <HandleFrame testid="demo-pumpkin" percent={percent} dragging={dragging} imageUrl={imageUrl && !bad ? imageUrl : null} onImageError={() => setBad(true)}>
       <svg
-        width="52"
-        height="52"
+        width={HANDLE_PX}
+        height={HANDLE_PX}
         viewBox="0 0 44 44"
         className={dragging ? 'demo-elf-bob' : undefined}
         style={{ overflow: 'visible', display: 'block', transformOrigin: '50% 100%' }}
@@ -216,7 +252,7 @@ function Pumpkin({ percent, dragging }: { percent: number; dragging: boolean }) 
         <path d="M21 25 L23 25 L22 27 Z" fill="#FFE066" stroke="#4A2200" strokeWidth="0.8" strokeLinejoin="round" />
         <path d="M11.5 29 Q22 40 32.5 29 L29.8 29 L28.2 31.6 L25.8 29.8 L24 33 L22 30.2 L20 33 L18.2 29.8 L15.8 31.6 L14.2 29 Z" fill="#FFE066" stroke="#4A2200" strokeWidth="1" strokeLinejoin="round" />
       </svg>
-    </div>
+    </HandleFrame>
   );
 }
 
@@ -319,6 +355,8 @@ export function DemoWidget({ demo, onBack, onRefresh, topOffset = 65 }: DemoWidg
   useEffect(() => {
     const all = scenes.flatMap((s) => [s.before.url, ...s.themes.map((t) => t.url)]);
     const swatches = scenes.flatMap((s) => s.themes.map((t) => t.swatch?.url).filter((u): u is string => !!u));
+    const handles = Object.values(data.brand?.handleImages ?? {}).map((h) => h?.url).filter((u): u is string => !!u);
+    handles.forEach((u) => { decodeImage(u).catch(() => {}); });
     all.forEach((u) => { decodeImage(u).catch(() => {}); });
     swatches.forEach((u) => { decodeImage(u).catch(() => {}); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -419,8 +457,8 @@ export function DemoWidget({ demo, onBack, onRefresh, topOffset = 65 }: DemoWidg
               }}
             />
           )}
-          {elf && <Elf percent={state.slider} dragging={dragging} />}
-          {pumpkin && <Pumpkin percent={state.slider} dragging={dragging} />}
+          {elf && <Elf percent={state.slider} dragging={dragging} imageUrl={brand?.handleImages?.elf?.url} />}
+          {pumpkin && <Pumpkin percent={state.slider} dragging={dragging} imageUrl={brand?.handleImages?.pumpkin?.url} />}
           <div
             aria-hidden="true"
             className="demo-side demo-side-left"

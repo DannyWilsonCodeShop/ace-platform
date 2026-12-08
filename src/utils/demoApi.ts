@@ -96,7 +96,9 @@ export interface DemoBrand {
   font: 'script' | 'default';
   stripes: boolean;
   sliderHandle?: DemoSliderHandle;
+  handleImages?: { elf?: DemoHandleImage; pumpkin?: DemoHandleImage };
 }
+export interface DemoHandleImage { key: string; alt: string; url?: string }
 export interface Demo {
   brand?: DemoBrand;
   demoId?: string;
