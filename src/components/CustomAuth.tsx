@@ -1,4 +1,7 @@
 import { useState, useEffect } from 'react';
+import PasswordField from './PasswordField';
+import { shouldUseSharedCookies } from '../auth/cookieStorage';
+import { WEBSITE_HOME, signinRedirectUrl, shouldRedirectToWebsite, cookiesWorkOnParentDomain } from '../auth/redirect';
 import { signIn, signOut, getCurrentUser, fetchAuthSession, confirmSignIn } from 'aws-amplify/auth';
 
 interface CustomAuthProps {
@@ -14,6 +17,7 @@ export default function CustomAuth({ children }: CustomAuthProps) {
   const [newPassword, setNewPassword] = useState('');
   const [signingIn, setSigningIn] = useState(false);
   const [needsNewPassword, setNeedsNewPassword] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
 
   useEffect(() => {
     checkUser();
@@ -26,9 +30,17 @@ export default function CustomAuth({ children }: CustomAuthProps) {
       setUser({ ...currentUser, session });
     } catch {
       setUser(null);
-    } finally {
-      setLoading(false);
+      if (shouldRedirectToWebsite({
+        hostname: window.location.hostname,
+        cookiesOk: cookiesWorkOnParentDomain(),
+        search: window.location.search,
+      })) {
+        setRedirecting(true);
+        window.location.replace(signinRedirectUrl(window.location.href));
+        return;
+      }
     }
+    setLoading(false);
   }
 
   async function handleSignIn(e: React.FormEvent) {
@@ -67,7 +79,19 @@ export default function CustomAuth({ children }: CustomAuthProps) {
 
   async function handleSignOut() {
     await signOut();
+    if (shouldUseSharedCookies(window.location.hostname)) {
+      window.location.assign(WEBSITE_HOME);
+      return;
+    }
     setUser(null);
+  }
+
+  if (redirecting) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#0e0e0e]">
+        <div className="text-[#a0a0a0] animate-pulse">Redirecting to sign in…</div>
+      </div>
+    );
   }
 
   if (loading) {
@@ -95,8 +119,8 @@ export default function CustomAuth({ children }: CustomAuthProps) {
           </div>
           <form onSubmit={handleNewPassword} className="space-y-4">
             <div>
-              <label className="block text-sm text-[#a0a0a0] mb-1">New Password</label>
-              <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)}
+              <label htmlFor="new-password" className="block text-sm text-[#a0a0a0] mb-1">New Password</label>
+              <PasswordField id="new-password" autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)}
                 className="w-full bg-[#0e0e0e] border border-[rgba(255,255,255,0.08)] rounded-lg px-4 py-3 text-white focus:border-[#7b2ff7] focus:outline-none transition-colors" required />
             </div>
             {error && <p className="text-[#e91e8c] text-sm">{error}</p>}
@@ -129,8 +153,8 @@ export default function CustomAuth({ children }: CustomAuthProps) {
               placeholder="your@email.com" required />
           </div>
           <div>
-            <label className="block text-sm text-[#a0a0a0] mb-1">Password</label>
-            <input type="password" value={password} onChange={e => setPassword(e.target.value)}
+            <label htmlFor="password" className="block text-sm text-[#a0a0a0] mb-1">Password</label>
+            <PasswordField id="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)}
               className="w-full bg-[#0e0e0e] border border-[rgba(255,255,255,0.08)] rounded-lg px-4 py-3 text-white placeholder-[#555] focus:border-[#7b2ff7] focus:outline-none transition-colors"
               placeholder="••••••••" required />
           </div>
