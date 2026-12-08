@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { listDemos, DemoApiError, type DemoSummary } from '../utils/demoApi';
 
 export default function DemoList() {
@@ -19,7 +19,6 @@ export default function DemoList() {
   if (error) return <p className="text-ace-muted">{error}</p>;
   if (!demos) return <div className="animate-pulse text-ace-muted">Loading...</div>;
   if (demos.length === 0) return <p className="text-ace-muted">No client demos yet.</p>;
-  if (demos.length === 1) return <Navigate replace to={`/demos/${demos[0].demoId}`} />;
 
   return (
     <div className="space-y-4">
@@ -34,6 +33,7 @@ export default function DemoList() {
               <p className="font-semibold">{d.title}</p>
               <p className="text-sm text-ace-muted">
                 {d.viewerCount} {d.viewerCount === 1 ? 'viewer' : 'viewers'}
+                {d.leadId ? ' · attached to a lead' : ' · not attached to a lead'}
               </p>
             </Link>
           </li>

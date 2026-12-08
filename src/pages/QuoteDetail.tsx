@@ -7,6 +7,7 @@ import { ArrowLeft, MapPin, Music, Mic, Users, DollarSign, Brain, CheckCircle, X
 import { format, parseISO } from 'date-fns';
 import { listLeadBookings, pickCall, etFull, getBookingLink, type Booking } from '../utils/bookingApi';
 import NdaPanel from '../components/NdaPanel';
+import LeadDemoPanel from '../components/LeadDemoPanel';
 
 const statusOptions = ['new', 'reviewed', 'call_scheduled', 'quoted', 'accepted', 'declined', 'expired'];
 const statusLabels: Record<string, string> = { call_scheduled: 'Call scheduled' };
@@ -378,6 +379,7 @@ export default function QuoteDetail() {
           </div>
 
           {id && <NdaPanel leadId={id} email={quote.email} />}
+          {id && <LeadDemoPanel leadId={id} />}
           {!isEvent && (
             <div className="card">
               <h3 className="font-semibold mb-1">Project quote email</h3>

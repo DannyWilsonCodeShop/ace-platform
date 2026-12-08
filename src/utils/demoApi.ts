@@ -118,7 +118,7 @@ export interface Demo {
   previewThemeId: string;
   expiresIn?: number;
 }
-export interface DemoSummary { demoId: string; title: string; viewerCount: number }
+export interface DemoSummary { demoId: string; title: string; viewerCount: number; leadId?: string | null }
 
 export class DemoApiError extends Error {
   status: number;

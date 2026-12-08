@@ -7,7 +7,9 @@ import { DemoWidget } from '../demo/DemoWidget';
 export default function DemoPreview() {
   const { demoId = '' } = useParams();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const leadId = new URLSearchParams(search).get('lead') || '';
+  const q = leadId ? `?lead=${encodeURIComponent(leadId)}` : '';
   const isView = pathname.replace(/\/+$/, '').endsWith('/view');
   const [demo, setDemo] = useState<Demo | null>(null);
   const [error, setError] = useState('');
@@ -30,14 +32,16 @@ export default function DemoPreview() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ace-muted">
         <span>Preview — this is what the client sees</span>
-        <Link to="/demos" className="hover:text-white">Back to Client demos</Link>
+        {leadId
+          ? <Link to={`/quotes/${encodeURIComponent(leadId)}`} className="hover:text-white">Back to lead</Link>
+          : <Link to="/demos" className="hover:text-white">Back to Client demos</Link>}
       </div>
       {error && <p className="text-ace-muted">{error}</p>}
       {!error && !demo && <div className="animate-pulse text-ace-muted">Loading...</div>}
       {demo && (isView ? (
-        <DemoWidget demo={demo} onBack={() => navigate(`/demos/${demoId}`)} onRefresh={refresh} topOffset={116} />
+        <DemoWidget demo={demo} onBack={() => navigate(`/demos/${demoId}${q}`)} onRefresh={refresh} topOffset={116} />
       ) : (
-        <CoverPage demo={demo} onOpenDemo={() => navigate(`/demos/${demoId}/view`)} />
+        <CoverPage demo={demo} onOpenDemo={() => navigate(`/demos/${demoId}/view${q}`)} />
       ))}
     </div>
   );
