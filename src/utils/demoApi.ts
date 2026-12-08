@@ -30,6 +30,16 @@ export interface DemoCoverValue {
   steps: DemoCoverStep[];
 }
 export interface DemoCoverPoint { title: string; text: string }
+export interface DemoCoverTimelineStep { when: string; what: string; due: string }
+export interface DemoCoverDuration { name: string; duration: string; payments: string }
+export interface DemoCoverTimeline {
+  heading: string;
+  intro: string;
+  startNote: string;
+  path: DemoCoverTimelineStep[];
+  durations: DemoCoverDuration[];
+  note: string;
+}
 export interface DemoCover {
   mark: string;
   headline: string;
@@ -50,6 +60,7 @@ export interface DemoCover {
     nextStep: { title?: string; text: string };
     cta: { label: string; subject: string };
     terms: string[];
+    timeline?: DemoCoverTimeline;
   };
 }
 export interface DemoBrandColors {

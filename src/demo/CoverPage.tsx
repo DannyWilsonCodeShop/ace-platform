@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Check, Lock } from 'lucide-react';
+import { CalendarDays, Check, Lock } from 'lucide-react';
 import type { Demo, DemoBrand, DemoCoverTier } from '../utils/demoApi';
 
 interface CoverPageProps {
@@ -293,6 +293,67 @@ export function CoverPage({ demo, onOpenDemo }: CoverPageProps) {
             </div>
           </div>
         </Reveal>
+
+        {/* 9a. Timeline and payments */}
+        {inv.timeline && (
+          <Reveal as="section" className="mt-14">
+            <h3 className="text-2xl md:text-3xl font-extrabold tracking-tight break-words">{inv.timeline.heading}</h3>
+            <p className="mt-2 text-gray-300 max-w-[720px] leading-relaxed">{inv.timeline.intro}</p>
+            <div className="mt-5 inline-flex max-w-full items-start gap-2.5 rounded-2xl border border-ace-cyan/30 bg-ace-cyan/5 px-4 py-3">
+              <CalendarDays size={18} className="text-ace-cyan shrink-0 mt-0.5" aria-hidden="true" />
+              <span className="text-sm font-semibold text-gray-100 break-words min-w-0">{inv.timeline.startNote}</span>
+            </div>
+
+            <ol className="cv-tl mt-8" data-testid="cv-timeline">
+              {inv.timeline.path.map((s, i) => (
+                <li key={i} className="cv-tl-item">
+                  <span className="cv-tl-dot" aria-hidden="true" />
+                  <p className="text-xs font-bold uppercase tracking-wider text-gray-400 md:pt-1 break-words">{s.when}</p>
+                  <div className="mt-1 md:mt-0 min-w-0">
+                    <p className="text-gray-100 leading-snug break-words">{s.what}</p>
+                    <span className={`cv-tl-pill mt-2 ${/^nothing due$/i.test(s.due.trim()) ? 'cv-tl-none' : ''}`}>
+                      <span className="break-words min-w-0">{s.due}</span>
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+
+            {inv.timeline.durations.length > 0 && (
+              <>
+                <table className="hidden md:table w-full mt-10 text-left text-sm border-collapse" data-testid="cv-durations-table">
+                  <thead>
+                    <tr className="text-xs uppercase tracking-wider text-gray-400">
+                      <th className="py-3 pr-4 font-bold border-b border-white/10">Package</th>
+                      <th className="py-3 pr-4 font-bold border-b border-white/10">Build time</th>
+                      <th className="py-3 font-bold border-b border-white/10">Payments</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {inv.timeline.durations.map((d, i) => (
+                      <tr key={i} className="align-top">
+                        <td className="py-3 pr-4 font-bold border-b border-white/5">{d.name}</td>
+                        <td className="py-3 pr-4 text-gray-200 border-b border-white/5">{d.duration}</td>
+                        <td className="py-3 text-gray-300 border-b border-white/5">{d.payments}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="md:hidden mt-8 grid gap-3" data-testid="cv-durations-cards">
+                  {inv.timeline.durations.map((d, i) => (
+                    <div key={i} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                      <p className="font-bold break-words">{d.name}</p>
+                      <p className="text-sm text-gray-200 mt-1 break-words">{d.duration}</p>
+                      <p className="text-sm text-gray-400 mt-1 break-words">{d.payments}</p>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            <p className="mt-5 text-xs text-gray-400 leading-relaxed max-w-[760px]">{inv.timeline.note}</p>
+          </Reveal>
+        )}
 
         {/* 10. Terms and contact */}
         <Reveal className="mt-10">

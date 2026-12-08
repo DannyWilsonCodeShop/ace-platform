@@ -348,3 +348,28 @@
 @media (prefers-reduced-motion: reduce) {
   .demo-elf-bob { animation: none; }
 }
+
+/* Timeline and payments (cover item 9a) */
+.cv-tl { list-style: none; padding: 0; position: relative; }
+.cv-tl-item { position: relative; padding-left: 2rem; padding-bottom: 1.75rem; }
+.cv-tl-item:last-child { padding-bottom: 0; }
+.cv-tl-item::before {
+  content: ""; position: absolute; left: 0.4375rem; top: 1.25rem; bottom: -0.25rem; width: 2px;
+  background: linear-gradient(#00b4d8, #7b2ff7, #e91e8c); opacity: 0.6;
+}
+.cv-tl-item:last-child::before { display: none; }
+.cv-tl-dot {
+  position: absolute; left: 0; top: 0.25rem; width: 1rem; height: 1rem; border-radius: 9999px;
+  background: linear-gradient(#0e0e0e, #0e0e0e) padding-box, linear-gradient(135deg, #00b4d8, #7b2ff7, #e91e8c) border-box;
+  border: 2px solid transparent; z-index: 1;
+}
+.cv-tl-pill {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 0 0.75rem; border-radius: 9999px;
+  font-size: 0.8125rem; font-weight: 600; color: #fff; max-width: 100%;
+  background: linear-gradient(#0e0e0e, #0e0e0e) padding-box, linear-gradient(90deg, #00b4d8, #7b2ff7, #e91e8c) border-box;
+  border: 2px solid transparent;
+}
+.cv-tl-pill.cv-tl-none { color: #9ca3af; background: transparent; border: 1px solid rgba(255, 255, 255, 0.15); }
+@media (min-width: 768px) {
+  .cv-tl-item { display: grid; grid-template-columns: 160px 1fr; column-gap: 1.5rem; padding-left: 2.25rem; }
+}
