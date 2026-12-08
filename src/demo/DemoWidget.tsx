@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import type { Demo, DemoBrandColors, DemoTheme } from '../utils/demoApi';
+import type { Demo, DemoBrandColors, DemoScene, DemoSliderHandle, DemoTheme } from '../utils/demoApi';
 import { initialState, reduce, type Event, type State } from './demoMachine';
 import { clipPathFor } from './slider';
 
@@ -184,6 +184,62 @@ function Elf({ percent, dragging }: { percent: number; dragging: boolean }) {
   );
 }
 
+/** Decorative jack-o'-lantern that rides the compare slider. */
+function Pumpkin({ percent, dragging }: { percent: number; dragging: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="demo-pumpkin"
+      className="pointer-events-none absolute z-10"
+      style={{ left: `clamp(26px, ${percent}%, calc(100% - 26px))`, bottom: 25, width: 52, height: 52, transform: 'translateX(-50%)' }}
+    >
+      <svg
+        width="52"
+        height="52"
+        viewBox="0 0 44 44"
+        className={dragging ? 'demo-elf-bob' : undefined}
+        style={{ overflow: 'visible', display: 'block', transformOrigin: '50% 100%' }}
+      >
+        {/* stem, curly vine and leaf */}
+        <path d="M20.5 11 Q21 6 24.5 5 L26 7.5 Q23.5 8 23.5 11 Z" fill="#3E8E41" stroke="#1B3A1E" strokeWidth="1" strokeLinejoin="round" />
+        <path d="M25 6.5 Q31 3 33 7.5 Q34.5 11 30.5 11.5" fill="none" stroke="#3E8E41" strokeWidth="1.6" strokeLinecap="round" />
+        <path d="M18 10.5 Q12 5.5 8.5 8.5 Q12 12.5 18 11.5 Z" fill="#4CAF50" stroke="#1B3A1E" strokeWidth="0.9" strokeLinejoin="round" />
+        {/* ridged body */}
+        <ellipse cx="22" cy="26" rx="19" ry="15.5" fill="#F57C00" stroke="#4A2200" strokeWidth="1.6" />
+        <path d="M22 10.5 Q13 26 22 41.5" fill="none" stroke="#C25E00" strokeWidth="1.3" />
+        <path d="M22 10.5 Q31 26 22 41.5" fill="none" stroke="#C25E00" strokeWidth="1.3" />
+        <path d="M12.5 12.5 Q4.5 26 12.5 40" fill="none" stroke="#C25E00" strokeWidth="1.2" />
+        <path d="M31.5 12.5 Q39.5 26 31.5 40" fill="none" stroke="#C25E00" strokeWidth="1.2" />
+        {/* glowing carved face */}
+        <path d="M12.5 21.5 L18 21.5 L15.2 16.5 Z" fill="#FFE066" stroke="#4A2200" strokeWidth="1" strokeLinejoin="round" />
+        <path d="M26 21.5 L31.5 21.5 L28.8 16.5 Z" fill="#FFE066" stroke="#4A2200" strokeWidth="1" strokeLinejoin="round" />
+        <path d="M21 25 L23 25 L22 27 Z" fill="#FFE066" stroke="#4A2200" strokeWidth="0.8" strokeLinejoin="round" />
+        <path d="M11.5 29 Q22 40 32.5 29 L29.8 29 L28.2 31.6 L25.8 29.8 L24 33 L22 30.2 L20 33 L18.2 29.8 L15.8 31.6 L14.2 29 Z" fill="#FFE066" stroke="#4A2200" strokeWidth="1" strokeLinejoin="round" />
+      </svg>
+    </div>
+  );
+}
+
+function SceneIcon({ aspect, index }: { aspect: string; index: number }) {
+  const common = { 'aria-hidden': true, width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+  const kind = aspect === '4:5' ? 'tree' : aspect === '4:3' ? 'house' : index % 2 === 0 ? 'tree' : 'house';
+  if (kind === 'tree') {
+    return (
+      <svg {...common}>
+        <path d="M12 3 L6.5 11 H9.5 L5 17 H19 L14.5 11 H17.5 Z" />
+        <path d="M12 17 V21" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <path d="M3 11 L12 3 L21 11" />
+      <path d="M5.5 9.5 V20 H18.5 V9.5" />
+      <path d="M10 20 V14 H14 V20" />
+    </svg>
+  );
+}
+
 interface DemoWidgetProps {
   demo: Demo;
   onBack: () => void;
@@ -214,7 +270,22 @@ export function DemoWidget({ demo, onBack, onRefresh, topOffset = 65 }: DemoWidg
     };
   }, [dragging]);
 
-  const themeIds = useMemo(() => data.themes.map((t) => t.id), [data.themes]);
+  const scenes: DemoScene[] = useMemo(
+    () => (data.scenes && data.scenes.length > 0
+      ? data.scenes
+      : [{ id: 'default', name: 'Scene', aspect: '4:5' as const, before: data.before, themes: data.themes, previewThemeId: data.previewThemeId }]),
+    [data],
+  );
+  const [sceneId, setSceneId] = useState<string>(() => (demo.scenes && demo.scenes.length > 0 ? demo.scenes[0].id : 'default'));
+  const sceneIndex = Math.max(0, scenes.findIndex((s) => s.id === sceneId));
+  const scene = scenes[sceneIndex];
+  const sceneThemes = scene.themes;
+  const sceneBefore = scene.before;
+  const aspect = scene.aspect === '4:3' ? '4 / 3' : '4 / 5';
+  const aspectRatio = scene.aspect === '4:3' ? 4 / 3 : 4 / 5;
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const themeIds = useMemo(() => sceneThemes.map((t) => t.id), [sceneThemes]);
   const optsRef = useRef({ reducedMotion: reduced, themeIds });
   optsRef.current = { reducedMotion: reduced, themeIds };
   const [state, dispatch] = useReducer(
@@ -223,16 +294,33 @@ export function DemoWidget({ demo, onBack, onRefresh, topOffset = 65 }: DemoWidg
     initialState,
   );
 
-  const theme = data.themes.find((t) => t.id === state.themeId) ?? null;
+  const theme = sceneThemes.find((t) => t.id === state.themeId) ?? null;
   const themeUrl = theme?.url;
 
-  // Preload and decode all images on mount.
+  const selectScene = useCallback((id: string) => {
+    if (id === sceneId) return;
+    setSceneId(id);
+    dispatch({ type: 'reset' });
+  }, [sceneId]);
+
+  const onTabKey = (e: React.KeyboardEvent, i: number) => {
+    let next = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (i + 1) % scenes.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (i - 1 + scenes.length) % scenes.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = scenes.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    selectScene(scenes[next].id);
+    tabRefs.current[next]?.focus();
+  };
+
+  // Preload and decode all scenes' images on mount (swatches are non-blocking).
   useEffect(() => {
-    [
-      data.before.url,
-      ...data.themes.map((t) => t.url),
-      ...data.themes.map((t) => t.swatch?.url).filter((u): u is string => !!u),
-    ].forEach((u) => { decodeImage(u).catch(() => {}); });
+    const all = scenes.flatMap((s) => [s.before.url, ...s.themes.map((t) => t.url)]);
+    const swatches = scenes.flatMap((s) => s.themes.map((t) => t.swatch?.url).filter((u): u is string => !!u));
+    all.forEach((u) => { decodeImage(u).catch(() => {}); });
+    swatches.forEach((u) => { decodeImage(u).catch(() => {}); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -262,7 +350,10 @@ export function DemoWidget({ demo, onBack, onRefresh, topOffset = 65 }: DemoWidg
 
   const brand = data.brand;
   const b = !!brand;
-  const elf = brand?.sliderHandle === 'elf';
+  const handle: DemoSliderHandle = theme?.sliderHandle ?? brand?.sliderHandle ?? 'default';
+  const elf = handle === 'elf';
+  const pumpkin = handle === 'pumpkin';
+  const custom = elf || pumpkin;
   const transforming = state.phase === 'transforming';
   const revealed = state.phase === 'revealed' && theme;
   const chip = 'brand-chip rounded-full px-3 py-1 text-xs font-semibold';
@@ -277,8 +368,8 @@ export function DemoWidget({ demo, onBack, onRefresh, topOffset = 65 }: DemoWidg
   const stageContent = (
     <>
       <img
-        src={data.before.url}
-        alt={data.before.alt}
+        src={sceneBefore.url}
+        alt={sceneBefore.alt}
         className="absolute inset-0 h-full w-full object-cover"
         onError={handleImageError}
       />
@@ -306,14 +397,14 @@ export function DemoWidget({ demo, onBack, onRefresh, topOffset = 65 }: DemoWidg
             aria-label="Compare before and after"
             onChange={(e) => dispatch({ type: 'slide', value: Number(e.target.value) })}
             onPointerDown={() => setDragging(true)}
-            className={elf
+            className={custom
               ? 'demo-range-elf absolute bottom-1 z-20 h-11 cursor-ew-resize'
               : 'absolute bottom-1 left-2 right-2 h-11 w-[calc(100%-1rem)] cursor-ew-resize'}
-            style={elf
+            style={custom
               ? { left: -22, width: 'calc(100% + 44px)' }
               : { accentColor: 'var(--brand-primary)' }}
           />
-          {elf && (
+          {custom && (
             <div
               aria-hidden="true"
               data-testid="demo-track"
@@ -329,6 +420,7 @@ export function DemoWidget({ demo, onBack, onRefresh, topOffset = 65 }: DemoWidg
             />
           )}
           {elf && <Elf percent={state.slider} dragging={dragging} />}
+          {pumpkin && <Pumpkin percent={state.slider} dragging={dragging} />}
           <div
             aria-hidden="true"
             className="demo-side demo-side-left"
@@ -400,11 +492,42 @@ export function DemoWidget({ demo, onBack, onRefresh, topOffset = 65 }: DemoWidg
             {b && <Sparkle size={14} />}
           </div>
 
-          {/* Stage: fills the remaining height, 4:5 at the largest size that fits */}
+          {scenes.length > 1 && (
+            <div className="shrink-0 px-3 pb-1 pt-2">
+              <p id="demo-scene-label" className="pb-1 text-[11px] font-bold">Choose what to decorate</p>
+              <div role="tablist" aria-labelledby="demo-scene-label" className="flex gap-1.5" data-testid="demo-scenes">
+                {scenes.map((s, i) => {
+                  const selected = s.id === scene.id;
+                  return (
+                    <button
+                      key={s.id}
+                      ref={(el) => { tabRefs.current[i] = el; }}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      tabIndex={selected ? 0 : -1}
+                      disabled={transforming}
+                      onClick={() => selectScene(s.id)}
+                      onKeyDown={(e) => onTabKey(e, i)}
+                      className="flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 text-xs font-semibold"
+                      style={selected
+                        ? { background: 'var(--brand-primary)', color: 'var(--brand-primary-text)', border: '2px solid var(--brand-primary)' }
+                        : { background: '#fff', color: '#1A1A1A', border: '2px solid rgba(0,0,0,0.12)' }}
+                    >
+                      <SceneIcon aspect={s.aspect} index={i} />
+                      <span className="truncate">{s.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Stage: fills the remaining height at the largest size that fits the scene's aspect */}
           <div className="flex min-h-0 flex-1 items-center justify-center p-2" style={{ containerType: 'size' }}>
             <div
               className="relative overflow-hidden rounded-2xl bg-black/10"
-              style={{ width: 'min(100cqw, 80cqh)', aspectRatio: '4 / 5', boxShadow: '0 6px 18px rgba(0,0,0,0.22)' }}
+              style={{ width: `min(100cqw, ${(100 * aspectRatio).toFixed(2)}cqh)`, aspectRatio: aspect, boxShadow: '0 6px 18px rgba(0,0,0,0.22)' }}
               data-testid="demo-stage"
             >
               {stageContent}
@@ -426,7 +549,7 @@ export function DemoWidget({ demo, onBack, onRefresh, topOffset = 65 }: DemoWidg
             style={{ scrollbarWidth: 'none' }}
             data-testid="demo-swatches"
           >
-            {data.themes.map((t) => {
+            {sceneThemes.map((t) => {
               const selected = state.themeId === t.id;
               return (
                 <button

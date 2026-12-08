@@ -6,7 +6,16 @@ import { fetchAuthSession } from 'aws-amplify/auth';
 import { BOOKING_API } from './bookingApi';
 
 export interface DemoImage { key: string; alt: string; url: string }
-export interface DemoTheme { id: string; name: string; key: string; alt: string; url: string; swatch?: { key: string; alt: string; url?: string } }
+export type DemoSliderHandle = 'elf' | 'pumpkin' | 'default';
+export interface DemoTheme { id: string; name: string; key: string; alt: string; url: string; sliderHandle?: DemoSliderHandle; swatch?: { key: string; alt: string; url?: string } }
+export interface DemoScene {
+  id: string;
+  name: string;
+  aspect: '4:5' | '4:3';
+  before: DemoImage;
+  themes: DemoTheme[];
+  previewThemeId?: string;
+}
 export interface DemoPhase { name: string; includes: string; price: string }
 export interface DemoPaymentOption { phase: string; options: string[]; note?: string }
 export interface DemoCoverTier {
@@ -81,7 +90,7 @@ export interface DemoBrand {
   colors: DemoBrandColors;
   font: 'script' | 'default';
   stripes: boolean;
-  sliderHandle?: 'elf' | 'default';
+  sliderHandle?: DemoSliderHandle;
 }
 export interface Demo {
   brand?: DemoBrand;
@@ -100,6 +109,7 @@ export interface Demo {
   contact: { name: string; company: string; email: string };
   before: DemoImage;
   themes: DemoTheme[];
+  scenes?: DemoScene[];
   previewThemeId: string;
   expiresIn?: number;
 }
