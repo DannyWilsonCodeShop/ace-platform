@@ -9,18 +9,62 @@ export interface DemoImage { key: string; alt: string; url: string }
 export interface DemoTheme { id: string; name: string; key: string; alt: string; url: string; swatch?: { key: string; alt: string; url?: string } }
 export interface DemoPhase { name: string; includes: string; price: string }
 export interface DemoPaymentOption { phase: string; options: string[]; note?: string }
+export interface DemoCoverTier {
+  name: string;
+  tagline: string;
+  price: string;
+  priceNote: string;
+  includes: string[];
+  bestFor: string;
+  recommended?: boolean;
+}
+export interface DemoCoverGroup { name: string; intro: string; note?: string; tiers: DemoCoverTier[] }
+export interface DemoCoverStat { value: string; label: string }
+export interface DemoCoverStep { title: string; text: string }
+export interface DemoCoverValue {
+  eyebrow: string;
+  heading: string;
+  text: string;
+  stats: DemoCoverStat[];
+  source: string;
+  steps: DemoCoverStep[];
+}
+export interface DemoCoverPoint { title: string; text: string }
+export interface DemoCover {
+  mark: string;
+  headline: string;
+  headlineAccent?: string;
+  lede: string;
+  tile: { label: string; title: string; description: string };
+  note: string;
+  value: DemoCoverValue;
+  investment: {
+    eyebrow: string;
+    heading: string;
+    intro: string;
+    lead: string;
+    freeDemo: { label: string; price: string; text: string };
+    groups: DemoCoverGroup[];
+    ongoing: { title?: string; text: string };
+    why: { heading: string; text: string; points: DemoCoverPoint[] };
+    nextStep: { title?: string; text: string };
+    cta: { label: string; subject: string };
+    terms: string[];
+  };
+}
 export interface Demo {
   demoId?: string;
   title: string;
   preparedFor: string;
   date: string;
   summary: string;
-  ask: { heading?: string; text: string; steps: string[]; outcome: string };
-  phases: DemoPhase[];
-  estimateNote: string;
-  scopeNote: string;
-  paymentOptions: DemoPaymentOption[];
-  ongoing: string;
+  cover?: DemoCover;
+  ask?: { heading?: string; text: string; steps: string[]; outcome: string };
+  phases?: DemoPhase[];
+  estimateNote?: string;
+  scopeNote?: string;
+  paymentOptions?: DemoPaymentOption[];
+  ongoing?: string;
   contact: { name: string; company: string; email: string };
   before: DemoImage;
   themes: DemoTheme[];

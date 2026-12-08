@@ -1,130 +1,264 @@
-import { Lock } from 'lucide-react';
-import type { Demo } from '../utils/demoApi';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Check, Lock } from 'lucide-react';
+import type { Demo, DemoCoverTier } from '../utils/demoApi';
 
 interface CoverPageProps {
   demo: Demo;
   onOpenDemo: () => void;
 }
 
-export function CoverPage({ demo, onOpenDemo }: CoverPageProps) {
-  const previewTheme = demo.themes.find((t) => t.id === demo.previewThemeId) ?? demo.themes[0];
-  const sectionTitle = 'text-xl font-bold mb-4';
-
+/** Fades and slides content up when it scrolls into view. Visible immediately if motion is reduced. */
+function Reveal({ children, className = '', as: Tag = 'div' }: { children: ReactNode; className?: string; as?: 'div' | 'section' }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!el || reduce || typeof IntersectionObserver === 'undefined') {
+      setShown(true);
+      return;
+    }
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        setShown(true);
+        io.disconnect();
+      }
+    }, { threshold: 0.08 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 space-y-10 overflow-x-hidden">
-      <header className="space-y-3">
-        <span className="inline-flex items-center gap-1.5 badge bg-ace-magenta/20 text-pink-300">
-          <Lock size={12} aria-hidden="true" /> Confidential
+    <Tag ref={ref as never} className={`cv-reveal ${shown ? 'cv-in' : ''} ${className}`}>
+      {children}
+    </Tag>
+  );
+}
+
+function Eyebrow({ children }: { children: ReactNode }) {
+  return <p className="text-xs font-bold uppercase tracking-[0.2em] text-ace-cyan">{children}</p>;
+}
+
+function ColorDots() {
+  return (
+    <div className="flex gap-2" aria-hidden="true">
+      <span className="w-3 h-3 rounded-full bg-ace-cyan" />
+      <span className="w-3 h-3 rounded-full bg-ace-purple" />
+      <span className="w-3 h-3 rounded-full bg-ace-magenta" />
+    </div>
+  );
+}
+
+function PackageCard({ tier }: { tier: DemoCoverTier }) {
+  const featured = !!tier.recommended;
+  return (
+    <div className={`cv-package ${featured ? 'cv-featured order-first lg:order-none' : ''}`}>
+      {featured && (
+        <span className="absolute -top-3 left-6 cv-grad-bg text-white text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full">
+          Recommended
         </span>
-        <h1 className="text-3xl md:text-5xl font-bold break-words">{demo.title}</h1>
-        <p className="text-gray-300">
-          Prepared for {demo.preparedFor} by Atlanta Creative Exchange
-        </p>
-        <p className="text-sm text-ace-muted">{demo.date}</p>
-      </header>
+      )}
+      <h4 className="text-xl font-extrabold break-words">{tier.name}</h4>
+      <p className="text-sm text-ace-muted mt-0.5">{tier.tagline}</p>
+      <p className="text-4xl font-extrabold tracking-tight mt-4 break-words">{tier.price}</p>
+      <p className="text-sm text-gray-400 mt-1">{tier.priceNote}</p>
+      <ul className="mt-5 pt-5 border-t border-white/10 space-y-2.5 flex-1">
+        {tier.includes.map((item, i) => (
+          <li key={i} className="flex gap-2.5 text-sm text-gray-200 leading-snug">
+            <Check size={16} className="text-ace-cyan shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-5 text-sm italic text-gray-300">{tier.bestFor}</p>
+    </div>
+  );
+}
 
-      <section aria-labelledby="cover-summary">
-        <h2 id="cover-summary" className="sr-only">Summary</h2>
-        <p className="text-lg text-gray-200">{demo.summary}</p>
-      </section>
+export function CoverPage({ demo, onOpenDemo }: CoverPageProps) {
+  const cover = demo.cover;
 
-      <section aria-labelledby="cover-preview" className="space-y-4">
-        <h2 id="cover-preview" className="sr-only">Preview</h2>
-        <div className="grid grid-cols-2 gap-3 md:gap-6 max-w-2xl">
-          <figure>
-            <div className="aspect-[4/5] overflow-hidden rounded-xl bg-ace-card">
-              <img src={demo.before.url} alt={demo.before.alt} className="w-full h-full object-cover" />
-            </div>
-            <figcaption className="mt-2 text-sm text-gray-300">Before</figcaption>
-          </figure>
-          {previewTheme && (
-            <figure>
-              <div className="aspect-[4/5] overflow-hidden rounded-xl bg-ace-card">
-                <img src={previewTheme.url} alt={previewTheme.alt} className="w-full h-full object-cover" />
-              </div>
-              <figcaption className="mt-2 text-sm text-gray-300">{previewTheme.name}</figcaption>
-            </figure>
-          )}
-        </div>
+  if (!cover) {
+    return (
+      <div className="max-w-[1100px] mx-auto px-5 py-10 space-y-6">
+        <h1 className="text-3xl md:text-5xl font-extrabold break-words">{demo.title}</h1>
+        <p className="text-gray-300">{demo.summary}</p>
         <button type="button" className="btn-pill hover:opacity-90" onClick={onOpenDemo}>
           Open the demo
         </button>
-      </section>
+      </div>
+    );
+  }
 
-      <section aria-labelledby="cover-ask" className="card">
-        <h2 id="cover-ask" className={sectionTitle}>{demo.ask.heading || 'The ask'}</h2>
-        <p className="text-gray-200 mb-4">{demo.ask.text}</p>
-        {demo.ask.steps.length > 0 && (
-          <ol className="list-decimal pl-6 space-y-1 text-gray-200 mb-4">
-            {demo.ask.steps.map((s, i) => <li key={i}>{s}</li>)}
+  const inv = cover.investment;
+  const mailto = `mailto:${demo.contact.email}?subject=${encodeURIComponent(inv.cta.subject)}`;
+
+  return (
+    <div className="max-w-[1100px] mx-auto px-5 sm:px-8 pt-6 pb-16 overflow-x-hidden">
+      {/* 1. Brand bar */}
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <span className="inline-flex items-center gap-2.5 font-extrabold text-lg tracking-tight min-w-0">
+          <span className="w-3 h-3 rounded-full cv-grad-bg shrink-0" aria-hidden="true" />
+          <span className="break-words">{cover.mark}</span>
+        </span>
+        <span className="inline-flex items-center gap-3.5">
+          <span className="text-[11px] uppercase tracking-[0.16em] text-gray-400">A demo presented by</span>
+          <a
+            href="https://atlantacreativeexchange.com"
+            target="_blank"
+            rel="noopener"
+            className="inline-flex rounded-lg hover:opacity-90 transition-opacity"
+          >
+            <img src="/brand/ace-logo.png" alt="Atlanta Creative Exchange" className="h-12 w-auto rounded-lg block" />
+          </a>
+        </span>
+      </header>
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span className="inline-flex items-center gap-1.5 badge bg-ace-magenta/20 text-pink-300">
+          <Lock size={12} aria-hidden="true" /> Confidential
+        </span>
+        <span className="text-sm text-gray-300">
+          Prepared for {demo.preparedFor} by Atlanta Creative Exchange LC
+        </span>
+      </div>
+
+      {/* 2. Hero */}
+      <Reveal className="mt-10 md:mt-14">
+        <h1 className="text-[2.5rem] sm:text-6xl md:text-7xl font-extrabold leading-[1.02] tracking-tight break-words">
+          {cover.headline}
+          {cover.headlineAccent && (
+            <>
+              {' '}
+              <span className="cv-grad-text">{cover.headlineAccent}</span>
+            </>
+          )}
+        </h1>
+        <p className="mt-6 max-w-[640px] text-lg md:text-xl text-gray-300 leading-relaxed">{cover.lede}</p>
+      </Reveal>
+
+      {/* 3. Demo tile */}
+      <Reveal className="mt-12">
+        <button type="button" className="cv-tile hover:opacity-95" onClick={onOpenDemo}>
+          <span className="text-xs uppercase tracking-[0.2em] text-ace-cyan">{cover.tile.label}</span>
+          <span className="block text-2xl md:text-3xl font-extrabold mt-2 tracking-tight">{cover.tile.title}</span>
+          <span className="block text-gray-300 mt-2 max-w-[640px] leading-relaxed">{cover.tile.description}</span>
+          <span className="flex flex-wrap items-center justify-between gap-4 mt-6">
+            <ColorDots />
+            <span className="btn-pill">Open the demo</span>
+          </span>
+        </button>
+        <p className="mt-4 text-sm text-gray-400 max-w-[760px] leading-relaxed">{cover.note}</p>
+      </Reveal>
+
+      {/* 4. Value */}
+      <Reveal as="section" className="mt-20 cv-panel p-6 sm:p-10">
+        <Eyebrow>{cover.value.eyebrow}</Eyebrow>
+        <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight mt-2 break-words">{cover.value.heading}</h2>
+        <p className="mt-3 text-gray-300 max-w-[720px] leading-relaxed">{cover.value.text}</p>
+        {cover.value.stats.length > 0 && (
+          <div className="mt-8 grid gap-4 sm:grid-cols-3">
+            {cover.value.stats.map((s, i) => (
+              <div key={i} className="rounded-2xl bg-[#1e1e1e] border border-white/10 p-5">
+                <p className="text-5xl font-extrabold tracking-tight cv-grad-text break-words">{s.value}</p>
+                <p className="mt-2 text-sm text-gray-300 leading-snug">{s.label}</p>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="mt-4 text-xs text-gray-400">{cover.value.source}</p>
+        {cover.value.steps.length > 0 && (
+          <ol className="cv-steps mt-10 list-none">
+            {cover.value.steps.map((s, i) => (
+              <li key={i} className="cv-step">
+                <span className="cv-step-num" aria-hidden="true">{i + 1}</span>
+                <h3 className="font-bold text-lg">{s.title}</h3>
+                <p className="text-sm text-gray-300 mt-1 leading-relaxed">{s.text}</p>
+              </li>
+            ))}
           </ol>
         )}
-        <p className="text-gray-200">{demo.ask.outcome}</p>
-      </section>
+      </Reveal>
 
-      <section aria-labelledby="cover-deliverables">
-        <h2 id="cover-deliverables" className={sectionTitle}>Deliverables and investment</h2>
-        <ul className="space-y-3 md:hidden">
-          {demo.phases.map((p, i) => (
-            <li key={i} className="card space-y-2">
-              <h3 className="font-semibold">{p.name}</h3>
-              <p className="text-gray-300 text-sm">{p.includes}</p>
-              <p className="font-semibold text-ace-cyan">{p.price}</p>
-            </li>
-          ))}
-        </ul>
-        <table className="hidden md:table w-full text-left border-collapse">
-          <thead>
-            <tr className="text-sm text-ace-muted border-b border-white/10">
-              <th scope="col" className="py-2 pr-4 font-semibold">Phase</th>
-              <th scope="col" className="py-2 pr-4 font-semibold">What you get</th>
-              <th scope="col" className="py-2 font-semibold">Investment</th>
-            </tr>
-          </thead>
-          <tbody>
-            {demo.phases.map((p, i) => (
-              <tr key={i} className="border-b border-white/10 align-top">
-                <th scope="row" className="py-3 pr-4 font-semibold">{p.name}</th>
-                <td className="py-3 pr-4 text-gray-300">{p.includes}</td>
-                <td className="py-3 font-semibold text-ace-cyan whitespace-nowrap">{p.price}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="mt-4 text-xs text-ace-muted">{demo.estimateNote}</p>
-        <p className="mt-1 text-xs text-ace-muted">{demo.scopeNote}</p>
-      </section>
+      {/* 5. Investment */}
+      <section className="mt-20" aria-labelledby="cv-invest">
+        <Reveal>
+          <Eyebrow>{inv.eyebrow}</Eyebrow>
+          <h2 id="cv-invest" className="text-3xl md:text-4xl font-extrabold tracking-tight mt-2 break-words">{inv.heading}</h2>
+          <p className="mt-3 text-gray-300 max-w-[720px] leading-relaxed">{inv.intro}</p>
+          <div className="mt-6 rounded-2xl border border-ace-cyan/30 bg-ace-cyan/5 px-5 py-4 flex flex-wrap items-center gap-x-5 gap-y-1">
+            <span className="text-xs font-bold uppercase tracking-wider text-ace-cyan">{inv.freeDemo.label}</span>
+            <span className="text-2xl font-extrabold">{inv.freeDemo.price}</span>
+            <span className="text-sm text-gray-300">{inv.freeDemo.text}</span>
+          </div>
+          <p className="mt-5 text-gray-200 max-w-[720px] leading-relaxed">{inv.lead}</p>
+        </Reveal>
 
-      <section aria-labelledby="cover-payment">
-        <h2 id="cover-payment" className={sectionTitle}>Payment options</h2>
-        <div className="space-y-4">
-          {demo.paymentOptions.map((po, i) => (
-            <div key={i} className="card">
-              <h3 className="font-semibold mb-2">{po.phase}</h3>
-              <ul className="list-disc pl-6 space-y-1 text-gray-200">
-                {po.options.map((o, j) => <li key={j}>{o}</li>)}
-              </ul>
-              {po.note && <p className="mt-3 text-sm text-ace-muted">{po.note}</p>}
+        {/* 6. Package groups */}
+        {inv.groups.map((g, gi) => (
+          <Reveal key={gi} className="mt-12">
+            <h3 className="text-2xl font-extrabold tracking-tight">{g.name}</h3>
+            <p className="mt-1 text-gray-300 max-w-[720px]">{g.intro}</p>
+            {g.note && <p className="mt-2 text-sm text-amber-300">{g.note}</p>}
+            <div className="mt-8 grid gap-6 lg:grid-cols-3 items-stretch">
+              {g.tiers.map((t, ti) => (
+                <PackageCard key={ti} tier={t} />
+              ))}
             </div>
+          </Reveal>
+        ))}
+
+        {/* 7. Ongoing */}
+        <Reveal className="mt-12">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-4">
+            <p className="font-bold">{inv.ongoing.title || 'Ongoing'}</p>
+            <p className="text-sm text-gray-300 mt-1 leading-relaxed">{inv.ongoing.text}</p>
+          </div>
+        </Reveal>
+
+        {/* 8. Why */}
+        <Reveal className="mt-14">
+          <h3 className="text-2xl font-extrabold tracking-tight">{inv.why.heading}</h3>
+          <p className="mt-2 text-gray-300 max-w-[720px] leading-relaxed">{inv.why.text}</p>
+          <div className="mt-6 grid gap-5 sm:grid-cols-2">
+            {inv.why.points.map((p, i) => (
+              <div key={i} className="pl-4 border-l-2 border-ace-purple">
+                <p className="font-bold">{p.title}</p>
+                <p className="text-sm text-gray-300 mt-1 leading-relaxed">{p.text}</p>
+              </div>
+            ))}
+          </div>
+        </Reveal>
+
+        {/* 9. Next step */}
+        <Reveal className="mt-14">
+          <div
+            className="rounded-3xl p-6 sm:p-10"
+            style={{
+              background:
+                'linear-gradient(#161616,#161616) padding-box, linear-gradient(135deg,#00b4d8,#7b2ff7,#e91e8c) border-box',
+              border: '2px solid transparent',
+            }}
+          >
+            <h3 className="text-2xl md:text-3xl font-extrabold tracking-tight">{inv.nextStep.title || 'Next step'}</h3>
+            <p className="mt-3 text-gray-200 max-w-[720px] leading-relaxed">{inv.nextStep.text}</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <a href={mailto} className="btn-pill hover:opacity-90">{inv.cta.label}</a>
+              <button type="button" className="btn-pill hover:opacity-90" onClick={onOpenDemo}>Open the demo</button>
+            </div>
+          </div>
+        </Reveal>
+
+        {/* 10. Terms and contact */}
+        <Reveal className="mt-10">
+          {inv.terms.map((t, i) => (
+            <p key={i} className="text-sm text-gray-400 leading-relaxed mb-3">{t}</p>
           ))}
-        </div>
-      </section>
-
-      <section aria-labelledby="cover-ongoing">
-        <h2 id="cover-ongoing" className={sectionTitle}>Ongoing</h2>
-        <p className="text-gray-200">{demo.ongoing}</p>
-      </section>
-
-      <section aria-labelledby="cover-contact" className="card">
-        <h2 id="cover-contact" className={sectionTitle}>Contact</h2>
-        <p className="font-semibold">{demo.contact.name}</p>
-        <p className="text-gray-300">{demo.contact.company}</p>
-        <a
-          href={`mailto:${demo.contact.email}`}
-          className="text-ace-cyan underline break-all inline-flex items-center min-h-[44px]"
-        >
-          {demo.contact.email}
-        </a>
+          <p className="mt-6 text-sm text-gray-300">
+            {demo.contact.name}, {demo.contact.company}{' · '}
+            <a href={`mailto:${demo.contact.email}`} className="text-ace-cyan underline break-all inline-flex items-center min-h-[44px]">
+              {demo.contact.email}
+            </a>
+          </p>
+        </Reveal>
       </section>
     </div>
   );
