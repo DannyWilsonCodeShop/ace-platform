@@ -2,9 +2,8 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Amplify } from 'aws-amplify';
 import outputs from '../amplify_outputs.json';
-import { configureSharedSession } from './auth/cookieStorage';
+import { initAmplify } from './auth/cookieStorage';
 import App from './App';
 import './index.css';
 
@@ -15,8 +14,8 @@ if (amplifyConfig.auth?.groups && Array.isArray(amplifyConfig.auth.groups)) {
     typeof g === 'string' ? g : Object.keys(g)[0]
   );
 }
-configureSharedSession(window.location.hostname);
-Amplify.configure(amplifyConfig);
+// configure first, then swap token storage (configure() resets it to localStorage)
+initAmplify(amplifyConfig, window.location.hostname);
 
 const queryClient = new QueryClient({
   defaultOptions: {
