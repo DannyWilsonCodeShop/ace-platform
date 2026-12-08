@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard, FileText, FolderKanban, Users,
-  Receipt, Mail, Megaphone, Settings, LogOut, Menu, CalendarClock, FileSignature
+  Receipt, Mail, Megaphone, Settings, LogOut, Menu, CalendarClock, FileSignature, Presentation
 } from 'lucide-react';
+import { isTeamMember } from '../utils/teamAccess';
 
 // Gigs, Equipment, and Crew are intentionally hidden here: they are event-era
 // surfaces that no longer fit the app-development focus. Their pages, routes
@@ -27,10 +28,18 @@ interface LayoutProps {
   children: React.ReactNode;
   user: any;
   signOut: (() => void) | undefined;
+  userGroups?: string[];
 }
 
-export default function Layout({ children, user, signOut }: LayoutProps) {
+export default function Layout({ children, user, signOut, userGroups }: LayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const items = isTeamMember(userGroups)
+    ? [
+        ...navigation.slice(0, -1),
+        { name: 'Client demos', path: '/demos', icon: Presentation },
+        navigation[navigation.length - 1],
+      ]
+    : navigation;
 
   return (
     <div className="min-h-screen flex">
@@ -49,7 +58,7 @@ export default function Layout({ children, user, signOut }: LayoutProps) {
           </div>
 
           <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-            {navigation.map((item) => (
+            {items.map((item) => (
               <NavLink
                 key={item.path}
                 to={item.path}

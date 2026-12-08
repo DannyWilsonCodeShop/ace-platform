@@ -1,0 +1,97 @@
+/**
+ * Client demo API (ACE-DemoHandler behind the HTTP API Gateway).
+ * Direct fetch with the Cognito access token. Never uses aws-amplify generateClient.
+ */
+import { fetchAuthSession } from 'aws-amplify/auth';
+import { BOOKING_API } from './bookingApi';
+
+export interface DemoImage { key: string; alt: string; url: string }
+export interface DemoTheme { id: string; name: string; key: string; alt: string; url: string }
+export interface DemoPhase { name: string; includes: string; price: string }
+export interface DemoPaymentOption { phase: string; options: string[]; note?: string }
+export interface Demo {
+  demoId?: string;
+  title: string;
+  preparedFor: string;
+  date: string;
+  summary: string;
+  ask: { heading?: string; text: string; steps: string[]; outcome: string };
+  phases: DemoPhase[];
+  estimateNote: string;
+  scopeNote: string;
+  paymentOptions: DemoPaymentOption[];
+  ongoing: string;
+  contact: { name: string; company: string; email: string };
+  before: DemoImage;
+  themes: DemoTheme[];
+  previewThemeId: string;
+  expiresIn?: number;
+}
+export interface DemoSummary { demoId: string; title: string; viewerCount: number }
+
+export class DemoApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'DemoApiError';
+    this.status = status;
+  }
+}
+
+const NETWORK_MESSAGE = "Couldn't reach the server. Check your connection and try again.";
+
+function messageFor(status: number): string {
+  if (status === 401) return 'Your session has ended. Please sign in again.';
+  if (status === 403) return "You don't have access to this demo.";
+  if (status === 404) return "This demo isn't available.";
+  return 'Something went wrong. Please try again.';
+}
+
+async function call(path: string): Promise<any> {
+  let res: Response;
+  try {
+    const session = await fetchAuthSession();
+    const token = session.tokens?.accessToken?.toString() || '';
+    res = await fetch(`${BOOKING_API}/demo/${path}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new DemoApiError(0, NETWORK_MESSAGE);
+  }
+  if (!res.ok) throw new DemoApiError(res.status, messageFor(res.status));
+  try {
+    const json = await res.json();
+    return json;
+  } catch {
+    throw new DemoApiError(500, messageFor(500));
+  }
+}
+
+/** The demo granted to the signed-in user, or null when there is none. */
+export async function getMyDemo(): Promise<Demo | null> {
+  try {
+    return (await call('client/mine')).demo as Demo;
+  } catch (e) {
+    if (e instanceof DemoApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+export async function listDemos(): Promise<DemoSummary[]> {
+  return (await call('admin/list')).demos as DemoSummary[];
+}
+
+export async function getDemo(demoId: string): Promise<Demo> {
+  return (await call(`admin/get?demoId=${encodeURIComponent(demoId)}`)).demo as Demo;
+}
+
+/** Refetches the demo at most once per instance, for expired presigned image links. */
+export function makeImageRefresher(load: () => Promise<Demo>) {
+  let used = false;
+  return async function refreshOnce(): Promise<Demo | null> {
+    if (used) return null;
+    used = true;
+    return load();
+  };
+}
